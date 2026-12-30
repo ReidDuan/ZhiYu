@@ -1,0 +1,311 @@
+@inject AppStore Store
+@inject UiService Ui
+@inject IJSRuntime JS
+
+<BottomSheet Title="@(IsEdit ? "编辑老师" : "新建老师")" Subtitle="@(IsEdit ? "调整老师的教学方式与书单" : "选几本书，再告诉 TA 怎么讲")" OnClose="OnClose" DismissOnBackdrop="false" Tall="true">
+    <ChildContent>
+        @if (IsEdit)
+        {
+            <div class="teacher-form-hint">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 4v5c0 4.2-2.9 7.4-7 9-4.1-1.6-7-4.8-7-9V7z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg>
+                <span>修改老师书单只影响以后新建的对话，已有对话继续使用自己的书单快照。</span>
+            </div>
+        }
+        else
+        {
+            <div class="teacher-form-hint">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 4v5c0 4.2-2.9 7.4-7 9-4.1-1.6-7-4.8-7-9V7z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg>
+                <span>老师绑定 1 本或多本书。同一位老师下，每次新对话都是全新的会话，只带本对话的历史。</span>
+            </div>
+        }
+
+        <div class="form-group">
+            <div class="label-row">
+                <label class="form-label" for="teacher-form-name">名称 <span class="required">*</span></label>
+                <span class="field-count">@_name.Length / 24</span>
+            </div>
+            <input id="teacher-form-name" class="field" type="text" maxlength="24" placeholder="例如：费曼老师、论文精读助教" @bind="_name" @bind:event="oninput" disabled="@(_saving || _notFound)" aria-required="true" />
+        </div>
+
+        <div class="form-group">
+            <div class="label-row">
+                <label class="form-label" for="teacher-form-desc">简介 <span class="optional">可选</span></label>
+                <span class="field-count">@_description.Length / 80</span>
+            </div>
+            <input id="teacher-form-desc" class="field" type="text" maxlength="80" placeholder="一句话介绍这位老师的风格或适合讲什么" @bind="_description" @bind:event="oninput" disabled="@(_saving || _notFound)" />
+        </div>
+
+        <div class="form-group">
+            <div class="label-row">
+                <label class="form-label" for="teacher-form-instructions">教学方式（可选）</label>
+                <span class="field-count">@_instructions.Length / 1200</span>
+            </div>
+            <textarea id="teacher-form-instructions" class="teacher-textarea" maxlength="1200" rows="5" placeholder="例如：先给结论，再用书里的例子解释；每次讲完提一个问题检查理解。" @bind="_instructions" @bind:event="oninput" disabled="@(_saving || _notFound)"></textarea>
+            <div class="field-hint">老师设定只影响讲解风格，不会改变引用和诚实规则。</div>
+        </div>
+
+        <div class="form-group">
+            <div class="teacher-books-head">
+                <label class="form-label" id="teacher-books-label" for="teacher-form-books" style="margin-bottom:0">书单 <span class="required">*</span></label>
+                <div class="teacher-books-tools">
+                    <span class="teacher-books-count @(_selectedBookIds.Count > MaxBooks ? "over" : "")">已选 @_selectedBookIds.Count / @MaxBooks 本</span>
+                    <button type="button" class="link-btn" disabled="@(_saving || _notFound || Store.State.KnowledgeBases.Count == 0)" @onclick="SelectAllBooks">全选</button>
+                    <span class="tool-sep">·</span>
+                    <button type="button" class="link-btn" disabled="@(_saving || _notFound || _selectedBookIds.Count == 0)" @onclick="ClearBooks">清空</button>
+                </div>
+            </div>
+            @if (Store.State.KnowledgeBases.Count == 0)
+            {
+                <div class="setup-empty teacher-book-empty">
+                    <span aria-hidden="true">📚</span>
+                    <p>还没有书，先到知识库导入书籍</p>
+                </div>
+            }
+            else
+            {
+                <div id="teacher-form-books" class="teacher-book-options" role="group" aria-labelledby="teacher-books-label">
+                    @foreach (var kb in Store.State.KnowledgeBases)
+                    {
+                        var selected = _selectedBookIds.Contains(kb.Id);
+                        <button type="button" class="teacher-book-option @(selected ? "selected" : "")" id="teacher-book-@kb.Id" role="checkbox" aria-checked="@(selected ? "true" : "false")" disabled="@(_saving || _notFound)" @onclick="() => ToggleBook(kb.Id)">
+                            <span class="kb-option-icon" style="background:@AppPalette.SoftColor(kb.Color); color:@kb.Color" aria-hidden="true">@kb.Icon</span>
+                            <span class="kb-option-body">
+                                <strong>@kb.Name</strong>
+                                <small>@kb.Entries.Count 条笔记</small>
+                            </span>
+                            <span class="check-box @(selected ? "checked" : "")">
+                                @if (selected)
+                                {
+                                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 12.5l4.2 4L18.5 7.5"/></svg>
+                                }
+                            </span>
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+    </ChildContent>
+    <FooterContent>
+        @if (!string.IsNullOrEmpty(_error))
+        {
+            <div class="inline-message error teacher-form-error" role="alert">@_error</div>
+        }
+        @if (IsEdit)
+        {
+            <button type="button" class="btn btn-ghost-danger teacher-delete-btn" id="teacher-form-delete" disabled="@(_saving || _notFound)" @onclick="AskDelete">删除老师</button>
+            <span class="flex-spacer"></span>
+        }
+        <button type="button" class="btn btn-secondary" disabled="@_saving" @onclick="OnClose">取消</button>
+        <button type="button" class="btn btn-primary" id="teacher-form-save" disabled="@(_saving || _notFound)" @onclick="SaveAsync">@(_saving ? "正在保存…" : "保存老师")</button>
+    </FooterContent>
+</BottomSheet>
+
+@if (_confirmDelete)
+{
+    <ConfirmDialog Title="@($"删除「{AppPalette.Truncate(_name, 16)}」老师？")" Message="删除后，这位老师的已有对话会保留为普通对话，不会删除消息。此操作无法恢复。" ConfirmText="确认删除" Danger="true" OnCancel="() => _confirmDelete = false" OnConfirm="DeleteAsync" />
+}
+
+@code {
+    [Parameter] public string? TeacherId { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<string> OnSaved { get; set; }
+    [Parameter] public EventCallback<string>? OnDeleted { get; set; }
+
+    private const int MaxBooks = 8;
+    private const int MaxNameLength = 24;
+    private const int MaxDescriptionLength = 80;
+    private const int MaxInstructionsLength = 1200;
+
+    private string _name = "";
+    private string _description = "";
+    private string _instructions = "";
+    private readonly List<string> _selectedBookIds = new();
+    private string? _error;
+    private bool _saving;
+    private bool _notFound;
+    private bool _confirmDelete;
+
+    private bool IsEdit => !string.IsNullOrWhiteSpace(TeacherId);
+
+    protected override void OnInitialized()
+    {
+        if (!IsEdit) return;
+        var teacher = Store.FindTeacher(TeacherId);
+        if (teacher is null)
+        {
+            _notFound = true;
+            _error = "这位老师已不存在，可能已被删除。";
+            return;
+        }
+        _name = teacher.Name;
+        _description = teacher.Description;
+        _instructions = teacher.Instructions;
+        foreach (var id in teacher.KnowledgeBaseIds)
+        {
+            if (Store.FindKb(id) is not null && !_selectedBookIds.Contains(id))
+                _selectedBookIds.Add(id);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try { await JS.InvokeVoidAsync("zhiyu.focusById", "teacher-form-name"); } catch { }
+        }
+    }
+
+    private void ToggleBook(string id)
+    {
+        if (_saving || _notFound) return;
+        if (_selectedBookIds.Remove(id))
+        {
+            _error = null;
+            return;
+        }
+        if (_selectedBookIds.Count >= MaxBooks)
+        {
+            _error = $"一位老师最多绑定 {MaxBooks} 本书，请先取消一本再加入。";
+            return;
+        }
+        _selectedBookIds.Add(id);
+        _error = null;
+    }
+
+    private void SelectAllBooks()
+    {
+        if (_saving || _notFound) return;
+        _error = null;
+        var skipped = 0;
+        foreach (var kb in Store.State.KnowledgeBases)
+        {
+            if (_selectedBookIds.Contains(kb.Id)) continue;
+            if (_selectedBookIds.Count >= MaxBooks)
+            {
+                skipped++;
+                continue;
+            }
+            _selectedBookIds.Add(kb.Id);
+        }
+        if (skipped > 0)
+            _error = $"一位老师最多绑定 {MaxBooks} 本书，已选满 {MaxBooks} 本，还有 {skipped} 本未选。";
+    }
+
+    private void ClearBooks()
+    {
+        if (_saving || _notFound) return;
+        _selectedBookIds.Clear();
+        _error = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_saving || _notFound) return;
+        _error = null;
+
+        if (string.IsNullOrWhiteSpace(_name))
+        {
+            _error = "请填写老师名称。";
+            return;
+        }
+        if (_name.Trim().Length > MaxNameLength)
+        {
+            _error = $"老师名称最多 {MaxNameLength} 个字。";
+            return;
+        }
+        if (_description.Trim().Length > MaxDescriptionLength)
+        {
+            _error = $"简介最多 {MaxDescriptionLength} 个字。";
+            return;
+        }
+        if (_instructions.Trim().Length > MaxInstructionsLength)
+        {
+            _error = $"教学方式最多 {MaxInstructionsLength} 个字。";
+            return;
+        }
+        if (Store.State.KnowledgeBases.Count == 0)
+        {
+            _error = "还没有书，先到知识库导入书籍，再创建老师。";
+            return;
+        }
+
+        var kbIds = _selectedBookIds.Where(id => Store.FindKb(id) is not null).Distinct().ToList();
+        if (kbIds.Count == 0)
+        {
+            _error = "请至少选择一本书。";
+            return;
+        }
+        if (kbIds.Count > MaxBooks)
+        {
+            _error = $"一位老师最多绑定 {MaxBooks} 本书，请减少 {kbIds.Count - MaxBooks} 本。";
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            string id;
+            if (IsEdit)
+            {
+                id = TeacherId!;
+                var ok = await Store.UpdateTeacherAsync(id, _name, _description, _instructions, kbIds);
+                if (!ok)
+                {
+                    _error = "这位老师已不存在，可能已被删除。";
+                    return;
+                }
+                Ui.Toast("老师已更新");
+            }
+            else
+            {
+                var created = await Store.CreateTeacherAsync(_name, _description, _instructions, kbIds);
+                id = created.Id;
+                Ui.Toast("新老师已创建");
+            }
+            await OnSaved.InvokeAsync(id);
+        }
+        catch (InvalidOperationException ex)
+        {
+            _error = string.IsNullOrWhiteSpace(ex.Message) ? "保存老师失败，请检查填写内容。" : ex.Message;
+        }
+        catch (Exception)
+        {
+            _error = "保存老师失败，请重试。";
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void AskDelete()
+    {
+        if (_saving || _notFound || !IsEdit) return;
+        _error = null;
+        _confirmDelete = true;
+    }
+
+    private async Task DeleteAsync()
+    {
+        _confirmDelete = false;
+        if (_saving || _notFound || !IsEdit) return;
+        _saving = true;
+        _error = null;
+        try
+        {
+            var id = TeacherId!;
+            await Store.DeleteTeacherAsync(id);
+            Ui.Toast("老师已删除，已有对话已保留");
+            if (OnDeleted.HasValue)
+                await OnDeleted.Value.InvokeAsync(id);
+        }
+        catch (Exception)
+        {
+            _error = "删除老师失败，请重试。";
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

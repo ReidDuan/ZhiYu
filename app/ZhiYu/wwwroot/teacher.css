@@ -1,0 +1,343 @@
+/* 知屿 ZhiYu · 书单老师
+   仅使用 app.css 中的设计变量；适配暗色、大字体与 360dp 小屏。 */
+
+/* ---------- 对话首页：我的老师 ---------- */
+.teachers-section { margin-bottom: 18px; }
+.teachers-section .section-head { align-items: center; margin-bottom: 10px; }
+.teachers-section .section-head > div { min-width: 0; }
+.teacher-new-btn { flex: none; min-height: 44px; padding: 0 12px; }
+
+.teacher-scroll {
+    display: flex;
+    gap: 10px;
+    margin: 0 -2px;
+    padding: 2px 2px 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+}
+.teacher-scroll::-webkit-scrollbar { display: none; }
+
+.teacher-card {
+    flex: 0 0 min(82vw, 300px);
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 13px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    box-shadow: var(--shadow-1);
+    scroll-snap-align: start;
+}
+.teacher-card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.teacher-avatar {
+    flex: none;
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3rem;
+    line-height: 1;
+}
+.teacher-card-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.teacher-card-title strong {
+    font-size: .9rem;
+    line-height: 1.45;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.teacher-card-title small {
+    font-size: .7rem;
+    line-height: 1.5;
+    color: var(--text-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.teacher-book-chips { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
+.teacher-book-chip {
+    display: inline-block;
+    min-width: 0;
+    max-width: 100%;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--text-2);
+    font-size: .68rem;
+    line-height: 1.6;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.teacher-book-chip.more { flex: none; background: var(--primary-soft); color: var(--primary); }
+.teacher-card-empty {
+    margin: 0;
+    padding: 9px 10px;
+    border-radius: 11px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: .72rem;
+    line-height: 1.5;
+}
+.teacher-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: auto;
+}
+.teacher-card-actions .btn { min-height: 44px; padding: 0 12px; }
+.teacher-start-btn { flex: 1 1 120px; min-width: 0; }
+.teacher-edit-btn { flex: 0 0 auto; }
+
+@media (min-width: 620px) {
+    .teacher-scroll {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin: 0;
+        padding: 2px 0 0;
+        overflow: visible;
+        scroll-snap-type: none;
+    }
+    .teacher-card { flex: none; }
+}
+
+.teacher-pill {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: var(--primary-soft);
+    color: var(--primary);
+}
+
+/* ---------- 新建对话：选择老师 ---------- */
+.teacher-options { display: flex; flex-direction: column; gap: 7px; }
+.teacher-option {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    min-width: 0;
+    min-height: 58px;
+    padding: 9px 10px;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    text-align: left;
+}
+.teacher-option.selected { border-color: var(--primary); background: var(--primary-soft); }
+.teacher-option:disabled { opacity: .58; }
+.teacher-option-icon {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.08rem;
+    line-height: 1;
+}
+.teacher-option-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.teacher-option-body strong {
+    font-size: .85rem;
+    line-height: 1.4;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.teacher-option-body small {
+    font-size: .69rem;
+    line-height: 1.45;
+    color: var(--text-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.teacher-option-body small.warn { color: var(--accent); }
+
+/* ---------- 只读书单（新建 / 编辑对话设置） ---------- */
+.setup-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    margin-bottom: 8px;
+    padding: 9px 11px;
+    border-radius: 12px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-size: .72rem;
+    line-height: 1.65;
+}
+.setup-note svg { flex: none; margin-top: 2px; }
+
+.book-list-readonly { display: flex; flex-direction: column; gap: 6px; }
+.book-row-readonly {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    min-height: 52px;
+    padding: 8px 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+}
+.book-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.book-row-body strong {
+    font-size: .82rem;
+    line-height: 1.4;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.book-row-body small {
+    font-size: .68rem;
+    line-height: 1.45;
+    color: var(--text-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.book-row-tag {
+    flex: none;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--text-3);
+    font-size: .62rem;
+    line-height: 1.5;
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+/* ---------- 对话页：老师上下文与快照提示 ---------- */
+.teacher-ctx { border-color: var(--primary-soft); }
+.teacher-ctx .ctx-text small { color: var(--primary); }
+
+.snapshot-hint {
+    flex: none;
+    margin: 0 16px 7px;
+    padding: 7px 10px;
+    border-radius: 11px;
+    background: var(--accent-soft);
+    color: var(--text);
+    font-size: .68rem;
+    line-height: 1.55;
+}
+@media (min-width: 700px) {
+    .snapshot-hint { margin-left: 24px; margin-right: 24px; }
+}
+
+.teacher-welcome-note {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+}
+.teacher-welcome-note strong { font-size: .8rem; line-height: 1.5; color: var(--accent); }
+.teacher-welcome-note span { font-size: .72rem; line-height: 1.6; color: var(--text-2); }
+.teacher-welcome-note .btn { min-height: 42px; margin-top: 2px; }
+
+/* ---------- 老师编辑弹层 ---------- */
+.teacher-form-hint {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    margin: 2px 0 13px;
+    padding: 9px 11px;
+    border-radius: 12px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-size: .72rem;
+    line-height: 1.65;
+}
+.teacher-form-hint svg { flex: none; margin-top: 2px; }
+
+.teacher-textarea {
+    width: 100%;
+    min-height: 124px;
+    padding: 11px 13px;
+    border: 1px solid var(--field-border);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: .86rem;
+    line-height: 1.7;
+    resize: vertical;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+    transition: border-color .15s var(--ease), box-shadow .15s var(--ease);
+}
+.teacher-textarea::placeholder { color: var(--text-3); opacity: .82; }
+.teacher-textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+.teacher-textarea:disabled { opacity: .55; background: var(--surface-2); }
+
+.teacher-books-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 7px;
+}
+.teacher-books-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.teacher-books-count {
+    font-size: .68rem;
+    line-height: 1.5;
+    color: var(--text-3);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.teacher-books-count.over { color: var(--danger); font-weight: 700; }
+.teacher-books-tools .link-btn { min-height: 40px; padding: 0 6px; font-size: .72rem; }
+
+.teacher-book-options {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 38dvh;
+    margin: -2px;
+    padding: 2px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+}
+.teacher-book-option {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    min-width: 0;
+    min-height: 54px;
+    padding: 8px 10px;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 13px;
+    text-align: left;
+}
+.teacher-book-option.selected { border-color: var(--primary); background: var(--primary-soft); }
+.teacher-book-option:disabled { opacity: .58; }
+.teacher-book-empty { padding: 14px 12px; }
+
+.teacher-form-error {
+    flex: 1 0 100%;
+    margin-top: 0;
+}
+.teacher-delete-btn { min-height: 44px; padding: 0 10px; }

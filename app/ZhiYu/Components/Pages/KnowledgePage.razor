@@ -1,0 +1,431 @@
+@inject AppStore Store
+@implements IDisposable
+
+<div class="page knowledge-page">
+    @if (CurrentKb is null)
+    {
+        <div class="page-scroll">
+            <header class="page-head">
+                <div>
+                    <span class="eyebrow">KNOWLEDGE ISLANDS</span>
+                    <h1>知识库</h1>
+                    <p>整理一屿，随时取用</p>
+                </div>
+                <div class="head-actions">
+                    <button class="icon-btn outline" aria-label="导入知识库" @onclick="() => _showImport = true">
+                        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7.5 11.5L12 16l4.5-4.5M4 17v2a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-2"/></svg>
+                    </button>
+                    <button class="icon-btn solid" aria-label="新建知识库" @onclick="OpenCreateKb">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    </button>
+                </div>
+            </header>
+
+            <div class="search-field">
+                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.2 4.2"/></svg>
+                <input type="search" id="kb-search-input" placeholder="搜索知识库、条目或标签" aria-label="搜索知识库" @bind="_query" @bind:event="oninput" />
+                @if (!string.IsNullOrEmpty(_query))
+                {
+                    <button class="search-clear" aria-label="清空搜索" @onclick='() => _query = ""'>×</button>
+                }
+            </div>
+
+            @if (Store.State.KnowledgeBases.Count > 0)
+            {
+                <div class="summary-line">
+                    <span><strong>@Store.State.KnowledgeBases.Count</strong> 座知识岛</span>
+                    <span class="dot-sep">·</span>
+                    <span><strong>@TotalEntries</strong> 条学习笔记</span>
+                    <span class="dot-sep">·</span>
+                    <span>已掌握 <strong>@MasteredEntries</strong></span>
+                </div>
+            }
+
+            @if (FilteredKbs.Count > 0)
+            {
+                <div class="kb-list">
+                    @foreach (var kb in FilteredKbs)
+                    {
+                        var progress = KbProgress(kb);
+                        var matched = !string.IsNullOrWhiteSpace(_query) ? EntryMatchCount(kb, _query) : 0;
+                        <article class="kb-card" style="--kb-color:@kb.Color; --kb-soft:@AppPalette.SoftColor(kb.Color)">
+                            <button class="kb-card-main" @onclick="() => OpenKbAsync(kb.Id)" aria-label="打开知识库 @kb.Name">
+                                <span class="kb-card-icon">@kb.Icon</span>
+                                <span class="kb-card-body">
+                                    <span class="kb-card-title-row">
+                                        <strong>@kb.Name</strong>
+                                        <span class="kb-count">@kb.Entries.Count 条</span>
+                                    </span>
+                                    <span class="kb-card-desc">@(string.IsNullOrWhiteSpace(kb.Description) ? "还没有简介，点击添加第一条学习内容" : kb.Description)</span>
+                                    <span class="kb-progress"><span style="width:@progress%"></span></span>
+                                    <span class="kb-card-meta">
+                                        <span>已掌握 @kb.Entries.Count(e => e.Mastered) / @kb.Entries.Count</span>
+                                        <span>@UiFormat.RelativeTime(kb.UpdatedAt)</span>
+                                    </span>
+                                    @if (matched > 0)
+                                    {
+                                        <span class="match-hint">条目中有 @matched 处内容与「@AppPalette.Truncate(_query, 12)」匹配</span>
+                                    }
+                                </span>
+                            </button>
+                            <button class="kb-export-btn" aria-label="导出 @kb.Name" @onclick="() => OpenExport(kb.Id)">
+                                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/></svg>
+                            </button>
+                        </article>
+                    }
+                </div>
+            }
+            else if (Store.State.KnowledgeBases.Count == 0)
+            {
+                <div class="empty-state">
+                    <div class="empty-art">🏝️</div>
+                    <h3>还没有一座知识岛</h3>
+                    <p>把正在学的内容按主题整理成知识库，<br />之后就能引用它们和 AI 对话。</p>
+                    <button class="btn btn-primary" @onclick="OpenCreateKb">＋ 新建第一个知识库</button>
+                    <button class="link-btn" @onclick="() => _showImport = true">或者，导入已有知识库</button>
+                </div>
+            }
+            else
+            {
+                <div class="empty-state compact">
+                    <div class="empty-icon">🔎</div>
+                    <h3>没有找到「@AppPalette.Truncate(_query, 16)」</h3>
+                    <p>换一个关键词，或清空搜索看看全部知识库。</p>
+                    <button class="btn btn-secondary" @onclick='() => _query = ""'>清空搜索</button>
+                </div>
+            }
+
+            <section class="transfer-card">
+                <div class="transfer-copy">
+                    <span class="transfer-icon">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h8A1.5 1.5 0 0 1 20 5.5v8a1.5 1.5 0 0 1-1.5 1.5H17"/><path d="M12 11v5M9.6 13.4L12 15.8l2.4-2.4"/></svg>
+                    </span>
+                    <div>
+                        <strong>知识可以带走</strong>
+                        <p>导出为 JSON 备份，或导入其他地方整理好的知识库。</p>
+                    </div>
+                </div>
+                <div class="transfer-actions">
+                    <button class="btn btn-secondary btn-sm" @onclick="() => _showImport = true">导入</button>
+                    <button class="btn btn-secondary btn-sm" disabled="@(Store.State.KnowledgeBases.Count == 0)" @onclick="() => OpenExport(null)">导出全部</button>
+                </div>
+            </section>
+
+            <footer class="page-foot">知识库与学习进度仅保存在这台设备上</footer>
+        </div>
+    }
+    else
+    {
+        var kb = CurrentKb;
+        var entries = FilteredEntries;
+        var progress = KbProgress(kb);
+        <header class="detail-bar">
+            <button class="icon-btn ghost" aria-label="返回知识库列表" @onclick="BackToListAsync">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+            </button>
+            <div class="detail-bar-title">@kb.Name</div>
+            <div class="detail-bar-actions">
+                <button class="icon-btn ghost" aria-label="导出这个知识库" @onclick="() => OpenExport(kb.Id)">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/></svg>
+                </button>
+                <button class="icon-btn ghost" aria-label="编辑知识库" @onclick="() => OpenEditKb(kb)">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19.2 8.8a1.8 1.8 0 0 0 0-2.6l-1.4-1.4a1.8 1.8 0 0 0-2.6 0L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
+                </button>
+                <button class="icon-btn ghost danger-text" aria-label="删除知识库" @onclick="() => _deleteKbId = kb.Id">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4.8h6V7M6.5 7l.8 12.2a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4L17.5 7M10 11v6M14 11v6"/></svg>
+                </button>
+            </div>
+        </header>
+        <div class="page-scroll detail-scroll">
+            <section class="kb-hero" style="--kb-color:@kb.Color; --kb-soft:@AppPalette.SoftColor(kb.Color)">
+                <svg class="kb-hero-art" viewBox="0 0 180 160" fill="none" aria-hidden="true">
+                    <circle cx="138" cy="32" r="20" fill="currentColor" fill-opacity=".18"/>
+                    <path d="M-10 126c35-24 60-24 93-5 31-17 64-14 110 14v30H-10z" fill="currentColor" fill-opacity=".09"/>
+                    <path d="M-10 144c33-18 62-15 95 2 32-14 65-11 108 10v10H-10z" fill="currentColor" fill-opacity=".14"/>
+                    <path d="M96 84c10-4 19-3 29 3 10-6 19-7 29-3v26c-10-4-19-3-29 3-10-6-19-7-29-3z" fill="currentColor" fill-opacity=".26"/>
+                </svg>
+                <div class="kb-hero-top">
+                    <span class="kb-hero-icon">@kb.Icon</span>
+                    <span class="eyebrow" style="color:@kb.Color">ISLAND · @kb.Entries.Count 条笔记</span>
+                </div>
+                <h1>@kb.Name</h1>
+                <p>@(string.IsNullOrWhiteSpace(kb.Description) ? "还没有简介，点击右上角的编辑按钮补充这座知识岛的介绍。" : kb.Description)</p>
+                <div class="kb-hero-progress">
+                    <div class="kb-hero-progress-head">
+                        <span>掌握进度</span>
+                        <strong>@progress%</strong>
+                    </div>
+                    <div class="kb-progress big"><span style="width:@progress%"></span></div>
+                    <div class="kb-hero-nums">
+                        <span><strong>@kb.Entries.Count</strong> 学习条目</span>
+                        <span><strong>@kb.Entries.Count(e => e.Mastered)</strong> 已掌握</span>
+                        <span><strong>@(kb.Entries.Count - kb.Entries.Count(e => e.Mastered))</strong> 待学习</span>
+                    </div>
+                </div>
+            </section>
+
+            <div class="entry-toolbar">
+                <div class="search-field compact">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.2 4.2"/></svg>
+                    <input type="search" placeholder="搜索本知识库的条目" aria-label="搜索本知识库条目" @bind="_entryQuery" @bind:event="oninput" />
+                    @if (!string.IsNullOrEmpty(_entryQuery))
+                    {
+                        <button class="search-clear" aria-label="清空条目搜索" @onclick='() => _entryQuery = ""'>×</button>
+                    }
+                </div>
+                <button class="filter-chip @(_onlyUnmastered ? "active" : "")" aria-pressed="@(_onlyUnmastered ? "true" : "false")" @onclick="() => _onlyUnmastered = !_onlyUnmastered">
+                    @(_onlyUnmastered ? "✓ " : "")只看未掌握
+                </button>
+            </div>
+
+            @if (entries.Count > 0)
+            {
+                <div class="entry-list">
+                    @foreach (var entry in entries)
+                    {
+                        <article class="entry-card @(entry.Mastered ? "mastered" : "")">
+                            <button class="entry-check @(entry.Mastered ? "checked" : "")" aria-label="@(entry.Mastered ? $"取消掌握 {entry.Title}" : $"标记 {entry.Title} 为已掌握")" aria-pressed="@(entry.Mastered ? "true" : "false")" @onclick="() => Store.ToggleMasteredAsync(kb.Id, entry.Id)">
+                                @if (entry.Mastered)
+                                {
+                                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 12.5l4.2 4L18.5 7.5"/></svg>
+                                }
+                            </button>
+                            <button class="entry-main" @onclick="() => OpenEntryAsync(kb.Id, entry.Id)">
+                                <span class="entry-title">@entry.Title</span>
+                                <span class="entry-excerpt">@AppPalette.Truncate(MarkdownRenderer.ToPlainText(entry.Content), 74)</span>
+                                <span class="entry-foot">
+                                    <span class="entry-tags">
+                                        @foreach (var tag in entry.Tags.Take(2))
+                                        {
+                                            <span class="tag small"># @tag</span>
+                                        }
+                                    </span>
+                                    @if (entry.Mastered)
+                                    {
+                                        <span class="mastered-label">已掌握</span>
+                                    }
+                                </span>
+                            </button>
+                            <button class="entry-edit" aria-label="编辑 @entry.Title" @onclick="() => OnEditEntry.InvokeAsync(new EntryRef(kb.Id, entry.Id))">
+                                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19.2 8.8a1.8 1.8 0 0 0 0-2.6l-1.4-1.4a1.8 1.8 0 0 0-2.6 0L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
+                            </button>
+                        </article>
+                    }
+                </div>
+            }
+            else if (kb.Entries.Count == 0)
+            {
+                <div class="empty-state compact">
+                    <div class="empty-art small">@kb.Icon</div>
+                    <h3>这座知识岛还是空的</h3>
+                    <p>把课程笔记、概念解释或自己的理解<br />写成第一条学习笔记，之后就可以引用它提问。</p>
+                    <button class="btn btn-primary" @onclick="() => OnAddEntry.InvokeAsync(kb.Id)">＋ 添加第一条笔记</button>
+                </div>
+            }
+            else
+            {
+                <div class="empty-state compact">
+                    <div class="empty-icon">🌾</div>
+                    <h3>@(_onlyUnmastered && string.IsNullOrWhiteSpace(_entryQuery) ? "这里的知识都已经掌握啦" : "没有找到匹配的条目")</h3>
+                    <p>@(_onlyUnmastered && string.IsNullOrWhiteSpace(_entryQuery) ? "可以取消筛选，回看已经掌握的内容。" : "试试换个关键词，或调整筛选条件。")</p>
+                    <button class="btn btn-secondary" @onclick="ClearEntryFilterAsync">清除筛选</button>
+                </div>
+            }
+            <div class="detail-bottom-space"></div>
+        </div>
+        <div class="detail-action-bar">
+            <button class="btn btn-primary btn-block btn-lg" @onclick="() => OnAddEntry.InvokeAsync(kb.Id)">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                添加学习条目
+            </button>
+        </div>
+    }
+</div>
+
+@if (_showKbEditor)
+{
+    <KbEditorOverlay KbId="@_editingKbId" OnClose="CloseKbEditor" OnSaved="OnKbSavedAsync" />
+}
+@if (_showImport)
+{
+    <ImportDialog OnClose="() => _showImport = false" />
+}
+@if (_exportOpen)
+{
+    <ExportDialog KbId="@_exportKbId" Title="@(string.IsNullOrWhiteSpace(_exportKbId) ? "导出全部知识库" : "导出知识库")" OnClose="() => _exportOpen = false" />
+}
+@if (DeleteKb is not null)
+{
+    <ConfirmDialog Title="删除这座知识岛？" Message="@($"《{DeleteKb.Name}》中的 {DeleteKb.Entries.Count} 条学习条目会被永久删除，对话中对它的引用也会被移除。此操作无法恢复。")" ConfirmText="删除知识库" Danger="true" OnCancel="() => _deleteKbId = null" OnConfirm="DeleteKbAsync" />
+}
+
+@code {
+    [Parameter] public string? InitialKbId { get; set; }
+    [Parameter] public EventCallback<EntryRef> OnOpenEntry { get; set; }
+    [Parameter] public EventCallback<EntryRef> OnEditEntry { get; set; }
+    [Parameter] public EventCallback<string> OnAddEntry { get; set; }
+    [Parameter] public EventCallback<bool> OnSubpageChanged { get; set; }
+
+    private string? _openKbId;
+    private string _query = "";
+    private string _entryQuery = "";
+    private bool _onlyUnmastered;
+    private bool _showKbEditor;
+    private string? _editingKbId;
+    private bool _kbEditorIsNew;
+    private bool _showImport;
+    private bool _exportOpen;
+    private string? _exportKbId;
+    private string? _deleteKbId;
+    private bool _initialOpen = true;
+
+    protected override void OnInitialized()
+    {
+        Store.Changed += OnStoreChanged;
+        if (!string.IsNullOrWhiteSpace(InitialKbId) && Store.FindKb(InitialKbId) is not null)
+        {
+            _openKbId = InitialKbId;
+            _initialOpen = true;
+        }
+    }
+
+    private void OnStoreChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Store.Changed -= OnStoreChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && _initialOpen && _openKbId is not null)
+        {
+            _initialOpen = false;
+            await OnSubpageChanged.InvokeAsync(true);
+        }
+    }
+
+    private KnowledgeBase? CurrentKb => _openKbId is null ? null : Store.FindKb(_openKbId);
+    private KnowledgeBase? DeleteKb => _deleteKbId is null ? null : Store.FindKb(_deleteKbId);
+    private int TotalEntries => Store.State.KnowledgeBases.Sum(k => k.Entries.Count);
+    private int MasteredEntries => Store.State.KnowledgeBases.Sum(k => k.Entries.Count(e => e.Mastered));
+
+    private List<KnowledgeBase> FilteredKbs
+    {
+        get
+        {
+            var q = _query.Trim();
+            if (q.Length == 0) return Store.State.KnowledgeBases;
+            return Store.State.KnowledgeBases.Where(kb => MatchesKb(kb, q)).ToList();
+        }
+    }
+
+    private List<KbEntry> FilteredEntries
+    {
+        get
+        {
+            var kb = CurrentKb;
+            if (kb is null) return [];
+            IEnumerable<KbEntry> src = kb.Entries;
+            if (_onlyUnmastered) src = src.Where(e => !e.Mastered);
+            var q = _entryQuery.Trim();
+            if (q.Length > 0)
+                src = src.Where(e =>
+                    e.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
+                    || e.Content.Contains(q, StringComparison.OrdinalIgnoreCase)
+                    || e.Tags.Any(t => t.Contains(q, StringComparison.OrdinalIgnoreCase)));
+            return src.ToList();
+        }
+    }
+
+    private static bool MatchesKb(KnowledgeBase kb, string q) =>
+        kb.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
+        || kb.Description.Contains(q, StringComparison.OrdinalIgnoreCase)
+        || kb.Entries.Any(e =>
+            e.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || e.Content.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || e.Tags.Any(t => t.Contains(q, StringComparison.OrdinalIgnoreCase)));
+
+    private static int EntryMatchCount(KnowledgeBase kb, string q) =>
+        kb.Entries.Count(e =>
+            e.Title.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || e.Content.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || e.Tags.Any(t => t.Contains(q, StringComparison.OrdinalIgnoreCase)));
+
+    private static int KbProgress(KnowledgeBase kb) =>
+        kb.Entries.Count == 0 ? 0 : kb.Entries.Count(e => e.Mastered) * 100 / kb.Entries.Count;
+
+    private async Task OpenKbAsync(string kbId)
+    {
+        _openKbId = kbId;
+        _entryQuery = "";
+        _onlyUnmastered = false;
+        await OnSubpageChanged.InvokeAsync(true);
+    }
+
+    private async Task BackToListAsync()
+    {
+        _openKbId = null;
+        _entryQuery = "";
+        _onlyUnmastered = false;
+        await OnSubpageChanged.InvokeAsync(false);
+    }
+
+    private Task OpenEntryAsync(string kbId, string entryId) =>
+        OnOpenEntry.InvokeAsync(new EntryRef(kbId, entryId));
+
+    private void OpenCreateKb()
+    {
+        _kbEditorIsNew = true;
+        _editingKbId = null;
+        _showKbEditor = true;
+    }
+
+    private void OpenEditKb(KnowledgeBase kb)
+    {
+        _kbEditorIsNew = false;
+        _editingKbId = kb.Id;
+        _showKbEditor = true;
+    }
+
+    private void CloseKbEditor()
+    {
+        _showKbEditor = false;
+        _editingKbId = null;
+    }
+
+    private async Task OnKbSavedAsync(string kbId)
+    {
+        var wasNew = _kbEditorIsNew;
+        CloseKbEditor();
+        if (wasNew && Store.FindKb(kbId) is not null)
+            await OpenKbAsync(kbId);
+    }
+
+    private void OpenExport(string? kbId)
+    {
+        _exportKbId = kbId;
+        _exportOpen = true;
+    }
+
+    private async Task DeleteKbAsync()
+    {
+        var kb = DeleteKb;
+        _deleteKbId = null;
+        if (kb is null) return;
+        var wasOpen = _openKbId == kb.Id;
+        if (wasOpen)
+            await BackToListAsync();
+        await Store.DeleteKnowledgeBaseAsync(kb.Id);
+    }
+
+    private Task ClearEntryFilterAsync()
+    {
+        _entryQuery = "";
+        _onlyUnmastered = false;
+        return Task.CompletedTask;
+    }
+}

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="..\..\app\ZhiYu\Models\Models.cs" Link="Models\Models.cs" />
+    <Compile Include="..\..\app\ZhiYu\Models\ZhiYuJsonContext.cs" Link="Models\ZhiYuJsonContext.cs" />
+    <Compile Include="..\..\app\ZhiYu\Services\KnowledgeRetriever.cs" Link="Services\KnowledgeRetriever.cs" />
+    <None Include="..\..\app\ZhiYu\Resources\Raw\seed.json" Link="seed.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

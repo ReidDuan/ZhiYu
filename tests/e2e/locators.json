@@ -1,0 +1,24 @@
+{
+  "schema": 2,
+  "requirement_version": "1.1",
+  "status": "awaiting_v1.1_ui_dump",
+  "package": "com.codingwork.rixu",
+  "data_file": "files/rixu-data.json",
+  "execution_ready": false,
+  "flow_implemented": false,
+  "pending_adapters": [
+    "开始时间：开始开关 + 具体开始时间选择器（默认不填显示“随时开始”）",
+    "结束时间：结束开关 + 时间选择器（独立可选，不再与开始成对）",
+    "完成期限：最多 10 个的增删控件、每个期限时间选择器、第 10 个后按钮禁用/服务端拒绝的取证方式",
+    "设置页：全局每日结算时间（默认 00:00 表示次日 00:00；可改 22:00）及保存后立即复核",
+    "今日/计划：首屏“已过 N 个期限”统计、逐事项“期限已过/未完成”语义、分区“时间安排/随时开始”",
+    "v1.1 新流程：S01–S14 是 v1.0 旧流程，已废止；尚未实现 v1.1 的 flow 对象"
+  ],
+  "notes": [
+    "v1.0 的旧定位器已全部废弃，不得沿用。v1.1 的新 UI 尚无真实 dump 冻结结果，因此 locators 为空。",
+    "rixu_e2e.py 当前只支持 self-test / doctor / dump / run --dry-run 规划。run --execute 必然被 readiness 预检拦截，不发送输入、不清数据。",
+    "旧 team/qa/evidence/explore/ 与 ui-inspect-*.xml 仅作 v1.0 历史调试证据，不能作为 v1.1 AC 证据。",
+    "取得 v1.1 候选 APK、设备授权与新 UI dump 后，应以 text/content-desc/resource-id 重新建立 locators，并为开始/结束/期限/全局Q 等适配器补齐实测；禁止复用旧定位器或写死坐标。"
+  ],
+  "locators": {}
+}

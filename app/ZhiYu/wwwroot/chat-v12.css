@@ -1,0 +1,366 @@
+/* 知屿 ZhiYu · 聊天页 v1.2
+   参考来源默认折叠、无模型 / 无 Key 禁用态。仅使用 app.css 中的设计变量。 */
+
+/* ---------- 参考来源：原生 details 默认折叠 ---------- */
+details.citations {
+    display: block;
+    width: 100%;
+    margin-top: 9px;
+}
+.citations > summary.citations-title {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 44px;
+    margin: 0;
+    padding: 8px 11px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow-1);
+    color: var(--text-2);
+    font-size: .72rem;
+    line-height: 1.5;
+    font-weight: 650;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
+.citations > summary.citations-title::-webkit-details-marker { display: none; }
+.citations > summary.citations-title::marker { content: ""; }
+.citations > summary.citations-title:hover { background: var(--surface-2); }
+.citations > summary.citations-title:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+.citations > summary.citations-title > svg { flex: none; color: var(--primary); }
+.citations > summary.citations-title em.citations-toggle {
+    margin-left: auto;
+    font-style: normal;
+    font-size: .65rem;
+    font-weight: 500;
+    color: var(--text-3);
+    white-space: nowrap;
+}
+.citations-toggle .toggle-open { display: none; }
+details.citations[open] .citations-toggle .toggle-closed { display: none; }
+details.citations[open] .citations-toggle .toggle-open { display: inline; }
+.citations-chevron {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    color: var(--text-3);
+    transition: transform .18s var(--ease);
+}
+details.citations[open] .citations-chevron { transform: rotate(180deg); }
+.citations > .citation-card { margin-top: 5px; }
+.citations .citation-card:not(:disabled) { cursor: pointer; }
+.citations .citation-card:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+/* ---------- 列表页：还没有 AI 模型 ---------- */
+.no-provider-banner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 14px;
+    padding: 12px 12px 12px 14px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    border-radius: 16px;
+    box-shadow: var(--shadow-1);
+}
+.no-provider-icon,
+.provider-required-icon {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 11px;
+    background: var(--surface);
+    font-size: 1.15rem;
+    line-height: 1;
+}
+.no-provider-copy,
+.provider-required-copy {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+.no-provider-copy strong,
+.provider-required-copy strong {
+    font-size: .82rem;
+    line-height: 1.45;
+    color: var(--text);
+}
+.no-provider-copy span,
+.provider-required-copy span {
+    font-size: .7rem;
+    line-height: 1.55;
+    color: var(--text-2);
+}
+.no-provider-banner .btn,
+.provider-required-banner .btn {
+    flex: none;
+    white-space: nowrap;
+}
+
+/* ---------- 对话页：原 AI 模型已删除 / 不可用 ---------- */
+.provider-required-banner {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 0 16px 7px;
+    padding: 9px 9px 9px 11px;
+    background: var(--danger-soft);
+    border: 1px solid var(--danger);
+    border-radius: 14px;
+}
+.provider-required-banner .provider-required-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    font-size: 1rem;
+}
+@media (min-width: 700px) {
+    .provider-required-banner { margin-left: 24px; margin-right: 24px; }
+}
+
+/* ---------- 禁用态：无模型 / 无 API Key ---------- */
+.composer.is-disabled { opacity: .72; }
+.composer.is-disabled .composer-input { cursor: not-allowed; }
+.composer-input:disabled { color: var(--text-3); }
+.composer-input:disabled::placeholder { opacity: .8; }
+.suggestion:disabled { opacity: .55; box-shadow: none; }
+.suggestion:disabled .suggestion-arrow { color: var(--text-3); }
+
+/* ---------- 新建对话设置：没有可选模型 ---------- */
+.setup-no-provider { gap: 8px; padding: 18px 14px; }
+.setup-no-provider p { margin: 0; font-size: .76rem; line-height: 1.6; color: var(--text-2); }
+.setup-no-provider .btn { margin-top: 2px; }
+
+/* ---------- DeepSeek 对话能力：深度思考 / 智能搜索 ---------- */
+.chat-capabilities {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 0 0 7px;
+}
+.capability-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.capability-chip {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 15px;
+    border: 1.5px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text-2);
+    font-size: .75rem;
+    line-height: 1.2;
+    font-weight: 650;
+    white-space: nowrap;
+    box-shadow: var(--shadow-1);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition: border-color .15s var(--ease), background-color .15s var(--ease), color .15s var(--ease);
+}
+.capability-chip:not(:disabled):active { background: var(--surface-2); }
+.capability-chip.active {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--primary);
+}
+.capability-chip:disabled { opacity: .55; }
+.capability-mark {
+    flex: none;
+    width: 15px;
+    height: 15px;
+    border: 1.5px solid var(--border-strong);
+    border-radius: 50%;
+    transition: border-color .15s var(--ease), background .15s var(--ease);
+}
+.capability-chip.active .capability-mark {
+    border-color: var(--primary);
+    background: radial-gradient(circle, var(--primary) 0 38%, transparent 42%);
+}
+.capability-hint {
+    margin: 0 2px;
+    font-size: .64rem;
+    line-height: 1.55;
+    color: var(--text-3);
+}
+
+/* ---------- 深度思考过程与联网来源：原生 details 默认折叠 ---------- */
+details.thinking,
+details.web-sources {
+    display: block;
+    width: 100%;
+}
+details.thinking { margin: 0 0 7px; }
+details.web-sources { margin-top: 9px; }
+
+.thinking > summary.thinking-summary,
+.web-sources > summary.web-sources-title {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 44px;
+    margin: 0;
+    padding: 8px 11px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow-1);
+    color: var(--text-2);
+    font-size: .72rem;
+    line-height: 1.5;
+    font-weight: 650;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
+.thinking > summary.thinking-summary::-webkit-details-marker,
+.web-sources > summary.web-sources-title::-webkit-details-marker { display: none; }
+.thinking > summary.thinking-summary::marker,
+.web-sources > summary.web-sources-title::marker { content: ""; }
+.thinking > summary.thinking-summary:hover,
+.web-sources > summary.web-sources-title:hover { background: var(--surface-2); }
+.thinking > summary.thinking-summary:focus-visible,
+.web-sources > summary.web-sources-title:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+.thinking > summary.thinking-summary > svg,
+.web-sources > summary.web-sources-title > svg { flex: none; color: var(--primary); }
+.thinking-toggle,
+.web-sources-toggle {
+    margin-left: auto;
+    font-style: normal;
+    font-size: .65rem;
+    font-weight: 500;
+    color: var(--text-3);
+    white-space: nowrap;
+}
+.thinking-toggle .toggle-open,
+.web-sources-toggle .toggle-open { display: none; }
+details.thinking[open] .thinking-toggle .toggle-closed,
+details.web-sources[open] .web-sources-toggle .toggle-closed { display: none; }
+details.thinking[open] .thinking-toggle .toggle-open,
+details.web-sources[open] .web-sources-toggle .toggle-open { display: inline; }
+.thinking-chevron,
+.web-sources-chevron {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    color: var(--text-3);
+    transition: transform .18s var(--ease);
+}
+details.thinking[open] .thinking-chevron,
+details.web-sources[open] .web-sources-chevron { transform: rotate(180deg); }
+
+.thinking-content {
+    margin-top: 5px;
+    padding: 10px 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 4px 14px 14px 14px;
+    color: var(--text-2);
+    font-size: .76rem;
+    line-height: 1.75;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+.thinking.thinking-streaming > summary.thinking-summary {
+    background: var(--surface-2);
+    box-shadow: none;
+}
+.thinking.thinking-streaming > .thinking-content {
+    background: var(--surface);
+    border-radius: 12px;
+}
+
+.web-sources-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-top: 5px;
+}
+.web-source-card {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    min-height: 48px;
+    padding: 9px 11px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow-1);
+    color: var(--text);
+    text-align: left;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+}
+a.web-source-card.is-link { cursor: pointer; }
+a.web-source-card.is-link:active { background: var(--surface-2); }
+a.web-source-card.is-link:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+.web-source-title {
+    font-size: .76rem;
+    line-height: 1.45;
+    font-weight: 700;
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+a.web-source-card.is-link .web-source-title { color: var(--primary); }
+.web-source-meta {
+    font-size: .64rem;
+    line-height: 1.45;
+    color: var(--text-3);
+    overflow-wrap: anywhere;
+}
+.web-source-snippet {
+    font-size: .7rem;
+    line-height: 1.6;
+    color: var(--text-2);
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 360px) {
+    .capability-chip { min-height: 44px; padding: 0 12px; font-size: .72rem; }
+    .thinking > summary.thinking-summary,
+    .web-sources > summary.web-sources-title { padding-left: 9px; padding-right: 9px; }
+    .thinking-toggle,
+    .web-sources-toggle { font-size: .62rem; }
+}

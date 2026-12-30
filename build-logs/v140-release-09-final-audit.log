@@ -1,0 +1,14 @@
+﻿ZhiYu v1.4.0 final Release audit
+APK=deliverables\ZhiYu-v1.4.0-android.apk
+SIZE=34075278
+SHA256=2A2A0EBAAD8B7DCA238A288D73BCA6F0E8D79A3B6E9946B76CDCB5DC5C650F29
+PLAIN_ICON_ENTRIES=res/mipmap-xxxhdpi-v4/appicon_plain.png
+PLAIN_ICON_XML_PRESENT=False
+package: name='com.zhiyulabs.zhiyu' versionCode='6' versionName='1.4.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+application-icon-480:'res/mipmap-xxxhdpi-v4/appicon_plain.png'
+application-icon-65534:'res/mipmap-xxxhdpi-v4/appicon_plain.png'
+application: label='知屿' icon='res/mipmap-xxxhdpi-v4/appicon_plain.png'
+SVG_TEXT_ELEMENTS=0
+SIGNATURE_VECTOR_PATH_PRESENT=True
+MANIFEST_ICON=android:icon="@mipmap/appicon_plain"
+INSTALLED_VERSION=1.4.0 / versionCode 6 (adb dumpsys package)

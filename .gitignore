@@ -1,0 +1,19 @@
+# Build output
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+
+# Local test and package caches
+.nuget-packages/
+.test-temp*/
+.test-books/
+.test-temp/
+
+# Release binaries are distributed through GitHub Releases, not committed
+*.apk
+*.aab
+*.idsig
+deliverables/*.apk
+deliverables/*.zip

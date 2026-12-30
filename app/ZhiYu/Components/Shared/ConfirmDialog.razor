@@ -1,0 +1,30 @@
+<div class="overlay nested" @onclick="OnCancel">
+    <section class="confirm-dialog" role="alertdialog" aria-modal="true" aria-label="@Title" @onclick:stopPropagation="true">
+        <div class="confirm-icon @(Danger ? "danger" : "")">
+            @if (Danger)
+            {
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l9 15.5H3z"/><path d="M12 9.5v4.5M12 16.6h.01"/></svg>
+            }
+            else
+            {
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+            }
+        </div>
+        <h3>@Title</h3>
+        <p>@Message</p>
+        <div class="confirm-actions">
+            <button class="btn btn-secondary" @onclick="OnCancel">@CancelText</button>
+            <button class="btn @(Danger ? "btn-danger" : "btn-primary")" @onclick="OnConfirm">@ConfirmText</button>
+        </div>
+    </section>
+</div>
+
+@code {
+    [Parameter] public string Title { get; set; } = "确认操作";
+    [Parameter] public string Message { get; set; } = "";
+    [Parameter] public string ConfirmText { get; set; } = "确认";
+    [Parameter] public string CancelText { get; set; } = "取消";
+    [Parameter] public bool Danger { get; set; }
+    [Parameter] public EventCallback OnConfirm { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+}

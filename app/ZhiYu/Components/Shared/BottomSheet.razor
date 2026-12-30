@@ -1,0 +1,45 @@
+<div class="overlay @(Nested ? "nested" : "")" @onclick="OnBackdrop">
+    <section class="sheet @(Wide ? "sheet-wide" : "") @(Tall ? "sheet-tall" : "")" role="dialog" aria-modal="true" aria-label="@Title" @onclick:stopPropagation="true">
+        <div class="sheet-grab"></div>
+        <header class="sheet-head">
+            <div>
+                <h2>@Title</h2>
+                @if (!string.IsNullOrWhiteSpace(Subtitle)) { <p>@Subtitle</p> }
+            </div>
+            <div class="sheet-head-actions">
+                @HeaderActions
+                <button type="button" class="icon-btn ghost" aria-label="关闭" @onclick="OnClose">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
+            </div>
+        </header>
+        <div class="sheet-body">
+            @ChildContent
+        </div>
+        @if (FooterContent is not null)
+        {
+            <footer class="sheet-footer">
+                @FooterContent
+            </footer>
+        }
+    </section>
+</div>
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? FooterContent { get; set; }
+    [Parameter] public RenderFragment? HeaderActions { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public bool DismissOnBackdrop { get; set; } = true;
+    [Parameter] public bool Wide { get; set; }
+    [Parameter] public bool Tall { get; set; }
+    [Parameter] public bool Nested { get; set; }
+
+    private Task OnBackdrop()
+    {
+        if (DismissOnBackdrop) return OnClose.InvokeAsync();
+        return Task.CompletedTask;
+    }
+}

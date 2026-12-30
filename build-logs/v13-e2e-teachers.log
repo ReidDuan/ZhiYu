@@ -1,0 +1,24 @@
+START 2026-12-30T10:52:58.180Z device=emulator-5556 mockLog=build-logs/v13-mock-ai.log
+[mock] 端口 8787 被旧 mock 占用（pid=28396），安全停止后重新启动
+[mock] started pid=14520 port=8787 log=build-logs/v13-mock-ai.log MOCK_TRACE_MARKER enabled
+[reset] APP_READY pid=27401 stats=["3","15","0"] waitMs=9118
+[state] reset 初始: providers=0 teachers=0 conversations=0 knowledgeBases=3 schema=3
+PASS  T1 初始 0 模型：对话首页可见我的老师/新建老师/空态，创建老师表单可打开  {"teachersSection":"我的老师","newButton":"新建老师","emptyCards":0,"noProvider":true,"formOpened":"新建老师","bookOptions":3}
+PASS  T2 表单校验：空名称/未选书中文内联错误；取消后重开无脏数据  {"emptyNameError":"请填写老师名称。","noBooksError":"请至少选择一本书。","fresh":{"name":"","selected":[],"error":null},"teachers":0}
+PASS  T3 创建老师 A 费曼老师：简介/教学方式/仅《学习方法》入库  {"teacherId":"6ea3e3b39ee2","teacherCount":1,"kbIds":1,"cardSub":"用费曼技巧把书讲透","cardChips":["🧠 学习方法"],"descriptionSaved":true,"instructionsSaved":true}
+PASS  T4 创建老师 B 双书老师：无简介时卡片显示 2 本书与两个书名  {"teacherId":"975f709b03db","teacherCount":2,"kbIds":2,"cardSub":"2 本书","cardChips":["🤖 AI 素养","📝 表达与写作"]}
+PASS  T5 用 UI 添加 V13 Mock（OpenAI 兼容，获取模型/API 测试/保存）  {"testMsg":"✓\n连接成功 · 58 ms · 模型回复：连接成功","toast":"「V13 Mock」已保存，API Key 已加密存储","row":"🧩 V13 Mock zhiyu-mock · OpenAI 兼容 已配置 ›","providerCount":1,"dummyKeyInState":false}
+PASS  T6 从老师 A 卡片进入新建对话：预选 A、只读书单 1 本且无 .kb-option、欢迎语正确  {"selectedTeacher":"setup-teacher-6ea3e3b39ee2","readonly":["学习方法"],"kbOptionCount":0,"teacherOption":"🎓 费曼老师 书单 1 本","chatTeacher":"🎓\n当前老师\n费曼老师","chatAi":"🧩\n当前 AI\nV13 Mock","refs":["🧠 学习方法"],"welcome":"「费曼老师」老师准备好了","convId":"6d615c07e06b"}
+PASS  T7 老师 A 首次对话发送暗号：状态/引用仅学习方法，mock 首次聊天 marker=1  {"marker":1,"refs":1,"messages":2,"citationCount":1,"citationBooks":["学习方法"],"answerPreview":"这是来自本地模拟模型的联网回答。\n\n针对你的问题「请记住暗号 ALPHA","messageHash":"f96c9c54a53636bb"}
+PASS  T8 同一对话追问「请只回复：好的」：历史随请求发送 marker=1，引用仍只来自学习方法  {"marker":1,"refs":1,"messages":4,"citationCount":1,"citationBooks":["学习方法"],"messageHash":"ff7f700675e7316d"}
+PASS  T9 老师 A 再开新对话：旧对话不变、新对话 0 消息、首次请求 marker=0（不继承历史）  {"marker":0,"refs":1,"newConvIdDiffers":true,"newMessages":2,"oldMessages":4,"oldUnchanged":true,"newCitationCount":1,"newCitationBooks":["学习方法"]}
+PASS  T10 老师 B 新对话：双书只读书单、解答引用两本书、marker=0（无老师 A 暗号历史）  {"marker":0,"refs":6,"citationBooks":["表达与写作","AI 素养"],"citationCount":6,"uiCitationCards":6,"messages":2}
+PASS  T11 编辑老师 B 只留《AI 素养》：旧对话仍 2 本快照+提示，新对话 1 本，旧对话未改  {"teacherCurrentBooks":1,"oldSnapshotBooks":2,"newSnapshotBooks":1,"oldMessages":2,"snapshotHintShown":true,"oldHashUnchanged":true,"newConvId":"94b2e9d67c1a"}
+PASS  T12 删除老师 A：卡片/状态移除，两个旧对话转通用且保留消息与书单快照  {"removed":true,"remainingTeachers":["双书老师"],"teacherCount":1,"aConversations":2,"aGeneral":2,"a1Messages":4,"a2Messages":2,"a1SnapshotBooks":1,"a2SnapshotBooks":1,"a1HashUnchanged":true,"uiNoTeacherChip":true,"uiGeneralKbChip":true,"uiMessages":{"users":2,"assistants":2},"lastTeacherIdCleared":true}
+[restart] APP_READY pid=27593 stats=["3","15","0"] waitMs=9042
+PASS  T13 强制停止并重启：老师 B、旧/新快照、删除 A 后的普通对话与状态无 key/secret 均保持  {"restarted":true,"teachers":1,"teacher":"双书老师","conversations":4,"aDeleted":true,"aGeneralConversations":2,"bOldSnapshotBooks":2,"bNewSnapshotBooks":1,"suspiciousStateKeys":0,"dummyKeyInState":false,"listCards":{"bOld":"书单 2 本/2 条","bNew":"书单 1 本/0 条","aOld":"引用 1 个知识库/4 条"}}
+FINAL_STATE {"schemaVersion":3,"teachers":1,"teacherBooks":1,"providers":1,"knowledgeBases":3,"conversations":4,"aGeneralConversations":2,"a1Messages":4,"a2Messages":2,"bOldTeacherId":true,"bOldSnapshotBooks":2,"bOldMessages":2,"bNewTeacherId":true,"bNewSnapshotBooks":1,"bNewMessages":0,"messagesTotal":8,"suspiciousStateKeys":0,"dummyKeyInState":false,"chatRequestsObserved":4,"chatMarkers":[1,1,0,0]}
+PASS  T14 最终状态计数与落盘校验  {"schemaVersion":3,"teachers":1,"teacherBooks":1,"providers":1,"knowledgeBases":3,"conversations":4,"aGeneralConversations":2,"a1Messages":4,"a2Messages":2,"bOldTeacherId":true,"bOldSnapshotBooks":2,"bOldMessages":2,"bNewTeacherId":true,"bNewSnapshotBooks":1,"bNewMessages":0,"messagesTotal":8,"suspiciousStateKeys":0,"dummyKeyInState":false,"chatRequestsObserved":4,"chatMarkers":[1,1,0,0]}
+V13_TEACHERS_E2E_OK
+[mock] stopped pid=14520 portFree=true
+RESULT PASS=14 FAIL=0

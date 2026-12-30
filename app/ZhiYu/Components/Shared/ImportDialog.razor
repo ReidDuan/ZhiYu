@@ -1,0 +1,413 @@
+@inject AppStore Store
+@inject UiService Ui
+
+<BottomSheet Title="导入知识库" Subtitle="JSON 整包备份，或 TXT / PDF / EPUB / MOBI 等电子书与文档，自动转成可学习、可引用的知识库。" OnClose="CloseAsync" Tall="true">
+    <ChildContent>
+        <div class="import-tabs" role="tablist" aria-label="导入方式">
+            <button type="button" role="tab" class="@(_mode == "file" ? "active" : "")" aria-selected="@(_mode == "file" ? "true" : "false")" @onclick='() => SwitchMode("file")'>
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h8l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 5 20V5A1.5 1.5 0 0 1 6.5 3.5z"/><path d="M14 3.5v4h4M8.5 12h7M8.5 15.5h5"/></svg>
+                文档 / 电子书
+            </button>
+            <button type="button" role="tab" class="@(_mode == "json" ? "active" : "")" aria-selected="@(_mode == "json" ? "true" : "false")" @onclick='() => SwitchMode("json")'>
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4H6.5A1.5 1.5 0 0 0 5 5.5v13A1.5 1.5 0 0 0 6.5 20H8M16 4h1.5A1.5 1.5 0 0 1 19 5.5v13a1.5 1.5 0 0 1-1.5 1.5H16M10.5 9.5c-1 .4-1.6 1.4-1.6 2.5s.6 2.1 1.6 2.5M13.5 9.5c1 .4 1.6 1.4 1.6 2.5s-.6 2.1-1.6 2.5M12 8.8v6.4"/></svg>
+                JSON 知识库
+            </button>
+        </div>
+
+        @if (_mode == "file")
+        {
+            <div class="doc-format-row" aria-label="支持的文档格式">
+                <span class="doc-format-chip">TXT</span>
+                <span class="doc-format-chip">PDF</span>
+                <span class="doc-format-chip">EPUB</span>
+                <span class="doc-format-chip">MOBI</span>
+                <span class="doc-format-chip">AZW / AZW3</span>
+            </div>
+
+            <label class="doc-pick-card @(_busy ? "disabled" : "")">
+                <InputFile @key="_fileInputKey" OnChange="OnFileSelected" accept="*/*" aria-label="选择文档或电子书文件" />
+                <span class="doc-pick-icon">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7.5 8.5L12 4l4.5 4.5"/><path d="M4 15v4a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-4"/></svg>
+                </span>
+                <span class="doc-pick-copy">
+                    <strong>选择文档或电子书</strong>
+                    <small>从手机文件中选择，知屿会自动提取正文并建立知识库</small>
+                </span>
+                <span class="doc-pick-action">浏览</span>
+            </label>
+
+            @if (_fileBytes is not null)
+            {
+                <div class="doc-selected">
+                    <span class="doc-selected-icon">@FileIcon(_fileName)</span>
+                    <span class="doc-selected-body">
+                        <strong>@_fileName</strong>
+                        <small>@FileKindLabel(_fileName) · @FormatSize(_fileSize) · 已准备导入</small>
+                    </span>
+                    <button type="button" class="icon-btn subtle" aria-label="移除已选文件" @onclick="ClearSelectedFile">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                    </button>
+                </div>
+            }
+            else
+            {
+                <div class="doc-empty">
+                    <span>还没有选择文件</span>
+                    <small>选择文件后点击下方按钮开始解析；不会上传到知屿服务器（知屿没有云端服务）。</small>
+                </div>
+            }
+
+            <div class="doc-chunk-section">
+                <div class="doc-chunk-head">
+                    <strong>导入粒度</strong>
+                    <small>TXT / Markdown / EPUB / MOBI / AZW 按此切块；PDF 固定每页上/中/下拆条，不受此设置影响。</small>
+                </div>
+                <div class="doc-chunk-options" role="radiogroup" aria-label="导入粒度">
+                    @foreach ((string key, string label, string range) in ChunkPresets)
+                    {
+                        <button type="button" role="radio" aria-checked="@(_chunkPreset == key ? "true" : "false")" class="doc-chunk-option @(_chunkPreset == key ? "active" : "")" disabled="@_busy" @onclick="() => SelectChunkPreset(key)">
+                            <strong>@label</strong>
+                            <small>@range</small>
+                        </button>
+                    }
+                </div>
+                @if (_chunkPreset == "custom")
+                {
+                    <div class="doc-chunk-custom">
+                        <label>
+                            <span>最小字数</span>
+                            <input type="number" inputmode="numeric" min="@DocumentChunkOptions.MinAllowed" max="@DocumentChunkOptions.MaxAllowed" step="1" aria-label="自定义最小字数" @bind="_customMin" @bind:event="oninput" @bind:after="ClearImportError" disabled="@_busy" />
+                        </label>
+                        <span class="doc-chunk-dash" aria-hidden="true">–</span>
+                        <label>
+                            <span>最大字数</span>
+                            <input type="number" inputmode="numeric" min="@DocumentChunkOptions.MinAllowed" max="@DocumentChunkOptions.MaxAllowed" step="1" aria-label="自定义最大字数" @bind="_customMax" @bind:event="oninput" @bind:after="ClearImportError" disabled="@_busy" />
+                        </label>
+                    </div>
+                    <div class="doc-chunk-hint">每条 @DocumentChunkOptions.MinAllowed–@DocumentChunkOptions.MaxAllowed 字，最小字数不能大于最大字数。</div>
+                }
+                @if (ChunkInputError is not null)
+                {
+                    <div class="doc-chunk-error" role="alert">@ChunkInputError</div>
+                }
+            </div>
+
+            <div class="doc-import-notes">
+                <div><i>📖</i><span><strong>电子书</strong>（EPUB / MOBI / AZW）按章节提取，章节正文与无章节内容都按所选粒度切块，较长时自动续拆。</span></div>
+                <div><i>📄</i><span><strong>PDF</strong> 固定每页上/中/下拆条，每页至少 3 条（有效文字不足 3 字的页保留 1 条）；扫描版 / 纯图片 PDF 无文字层时无法导入。</span></div>
+                <div><i>📝</i><span><strong>TXT / Markdown</strong> 自动识别 UTF-8、UTF-16 与 GB18030/GBK，有章节按章节标题、无章节按所选粒度拆分。</span></div>
+                <div><i>🔒</i><span>受 DRM 加密的电子书无法导入；单个文件最大 40 MB，单本最多支持 20000 条笔记。</span></div>
+            </div>
+        }
+        else
+        {
+            <textarea id="import-json" class="field textarea import-textarea" @bind="_text" @bind:event="oninput" placeholder='在这里粘贴 JSON，例如 {"knowledgeBases":[{"name":"我的知识库","entries":[...]}]}' spellcheck="false" aria-label="粘贴 JSON 内容"></textarea>
+            <div class="field-hint">支持知屿导出文件、单个知识库对象或知识库数组；只读取知识库字段，不会执行脚本，也不会读取 API Key。</div>
+        }
+
+        @if (!string.IsNullOrEmpty(_error))
+        {
+            <div class="inline-message error" role="alert">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg>
+                <span>@_error</span>
+            </div>
+        }
+        @if (_busy)
+        {
+            <div class="loading-line"><span class="spinner"></span><span>@_busyText</span></div>
+        }
+        <div class="field-hint">安全提示：请只导入可信来源的文件。压缩文档会设置解压上限，避免异常文件占用过多内存。</div>
+    </ChildContent>
+    <FooterContent>
+        <button class="btn btn-secondary" disabled="@_busy" @onclick="CloseAsync">取消</button>
+        <button class="btn btn-primary" disabled="@(_busy || !CanImport)" @onclick="ImportPrimaryAsync">@(_busy ? "正在导入…" : PrimaryLabel)</button>
+    </FooterContent>
+</BottomSheet>
+
+@code {
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<ImportResult> OnImported { get; set; }
+
+    private const long MaxFileBytes = 40_000_000;
+    private const long MaxJsonFileBytes = 64_000_000;
+
+    private string _mode = "file";
+    private byte[]? _fileBytes;
+    private string _fileName = "";
+    private long _fileSize;
+    private int _fileInputKey;
+    private string _text = "";
+    private string? _error;
+    private bool _busy;
+    private string _busyText = "正在解析并导入…";
+    private string _chunkPreset = "fine";
+    private int _customMin = 300;
+    private int _customMax = 800;
+
+    private static readonly (string Key, string Label, string Range)[] ChunkPresets =
+    {
+        ("fine", "细", "300–800 字/条 · 默认"),
+        ("medium", "中", "800–1600 字/条"),
+        ("coarse", "粗", "2200–3000 字/条"),
+        ("custom", "自定义", "100–8000 字/条")
+    };
+
+    private string? ChunkInputError
+    {
+        get
+        {
+            if (_chunkPreset != "custom") return null;
+            if (_customMin < DocumentChunkOptions.MinAllowed) return $"最小字数不能低于 {DocumentChunkOptions.MinAllowed}。";
+            if (_customMax > DocumentChunkOptions.MaxAllowed) return $"最大字数不能超过 {DocumentChunkOptions.MaxAllowed}。";
+            if (_customMin > _customMax) return "最小字数不能大于最大字数。";
+            return null;
+        }
+    }
+
+    private bool CanImport => _mode == "json" ? !string.IsNullOrWhiteSpace(_text) : _fileBytes is not null && ChunkInputError is null;
+    private string PrimaryLabel => _mode == "json" ? "导入 JSON" : "导入文件";
+
+    private void SwitchMode(string mode)
+    {
+        if (_busy || _mode == mode) return;
+        _mode = mode;
+        _error = null;
+    }
+
+    private async Task CloseAsync()
+    {
+        if (_busy) return;
+        await OnClose.InvokeAsync();
+    }
+
+    private void ClearSelectedFile()
+    {
+        if (_busy) return;
+        _fileBytes = null;
+        _fileName = "";
+        _fileSize = 0;
+        _error = null;
+        _fileInputKey++;
+    }
+
+    private void SelectChunkPreset(string preset)
+    {
+        if (_busy) return;
+        _chunkPreset = preset;
+        _error = null;
+    }
+
+    private void ClearImportError()
+    {
+        _error = null;
+    }
+
+    /// <summary>把当前粒度选择转换成 DocumentChunkOptions；自定义值非法时返回中文错误。</summary>
+    private bool TryCreateChunkOptions(out DocumentChunkOptions? options, out string? error)
+    {
+        options = null;
+        error = null;
+        error = ChunkInputError;
+        if (error is not null) return false;
+        try
+        {
+            options = _chunkPreset == "custom"
+                ? DocumentChunkOptions.Create(_customMin, _customMax)
+                : DocumentChunkOptions.FromPreset(_chunkPreset);
+            return true;
+        }
+        catch (DocumentImportException ex)
+        {
+            error = ex.Message;
+            return false;
+        }
+    }
+
+    private async Task OnFileSelected(InputFileChangeEventArgs e)
+    {
+        if (_busy) return;
+        _error = null;
+        try
+        {
+            var file = e.File;
+            if (file.Size <= 0)
+            {
+                _error = "所选文件是空的，请重新选择。";
+                return;
+            }
+            var ext = Path.GetExtension(file.Name).ToLowerInvariant();
+            if (ext == ".json")
+            {
+                if (file.Size > MaxJsonFileBytes)
+                {
+                    _error = "JSON 文件超过 64 MB，请拆分后再导入。";
+                    return;
+                }
+                await using var jsonStream = file.OpenReadStream(MaxJsonFileBytes);
+                using var reader = new StreamReader(jsonStream, System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                _text = await reader.ReadToEndAsync();
+                _fileBytes = null;
+                _fileName = "";
+                _fileSize = 0;
+                _mode = "json";
+                return;
+            }
+            if (!DocumentImporter.SupportedExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
+            {
+                _error = "不支持的文件类型。请选择 TXT、PDF、EPUB、MOBI、AZW/AZW3 或 JSON 文件。";
+                return;
+            }
+            if (file.Size > MaxFileBytes)
+            {
+                _error = "文件超过 40 MB，请压缩、拆分或转换为较小的文件后再导入。";
+                return;
+            }
+            await using var stream = file.OpenReadStream(MaxFileBytes);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            _fileBytes = buffer.ToArray();
+            _fileName = file.Name;
+            _fileSize = file.Size;
+            _mode = "file";
+        }
+        catch (IOException)
+        {
+            _error = "读取文件失败，或文件超过 40 MB。";
+        }
+        catch (Exception)
+        {
+            _error = "无法读取所选文件，请重新选择。";
+        }
+        finally
+        {
+            _fileInputKey++;
+        }
+    }
+
+    private async Task ImportPrimaryAsync()
+    {
+        if (_busy) return;
+        if (_mode == "json")
+        {
+            await ImportJsonAsync(_text);
+            return;
+        }
+        await ImportFileAsync();
+    }
+
+    private async Task ImportJsonAsync(string json)
+    {
+        if (_busy) return;
+        _busy = true;
+        _busyText = "正在解析 JSON 知识库…";
+        _error = null;
+        try
+        {
+            var result = await Store.ImportKnowledgeBasesAsync(json);
+            Ui.Toast($"已导入 {result.KnowledgeBaseCount} 个知识库、{result.EntryCount} 个条目");
+            await OnImported.InvokeAsync(result);
+            _text = "";
+            await OnClose.InvokeAsync();
+        }
+        catch (ImportException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception)
+        {
+            _error = "导入失败，请检查 JSON 内容后重试。";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ImportFileAsync()
+    {
+        if (_busy || _fileBytes is null) return;
+        if (!TryCreateChunkOptions(out DocumentChunkOptions? chunkOptions, out string? chunkError) || chunkOptions is null)
+        {
+            _error = chunkError ?? "导入粒度设置无效，请调整后再试。";
+            return;
+        }
+        var bytes = _fileBytes;
+        var fileName = _fileName;
+        _busy = true;
+        _busyText = $"正在解析 {FileKindLabel(fileName)} 并生成学习条目…";
+        _error = null;
+        StateHasChanged();
+        try
+        {
+            var doc = await DocumentImporter.ImportAsync(bytes, fileName, chunkOptions);
+            var entries = doc.Entries
+                .Where(x => !string.IsNullOrWhiteSpace(x.Content))
+                .Select(x => new ImportedEntry { Title = x.Title, Content = x.Content, Tags = x.Tags?.ToList() ?? [], Mastered = false })
+                .ToList();
+            var description = string.IsNullOrWhiteSpace(doc.Description) ? $"{doc.SourceFormat} 导入" : doc.Description;
+            var kb = await Store.ImportDocumentKnowledgeBaseAsync(doc.Name, description, doc.Icon, doc.Color, doc.SourceFormat, entries);
+            var toast = $"已从 {FileKindLabel(fileName)} 导入《{AppPalette.Truncate(kb.Name, 18)}》：{kb.Entries.Count} 条学习笔记";
+            if (!string.IsNullOrWhiteSpace(doc.Notice)) toast += " · " + doc.Notice;
+            Ui.Toast(AppPalette.Truncate(toast, 120));
+            await OnImported.InvokeAsync(new ImportResult { KnowledgeBaseCount = 1, EntryCount = kb.Entries.Count });
+            _fileBytes = null;
+            _fileName = "";
+            _fileSize = 0;
+            _fileInputKey++;
+            await OnClose.InvokeAsync();
+        }
+        catch (DocumentImportException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (ImportException ex)
+        {
+            _error = ex.Message;
+        }
+        catch (Exception)
+        {
+            _error = "解析文件时出现意外错误。请确认文件未损坏，或换一种格式（如 TXT / PDF）后重试。";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static string FileKindLabel(string fileName)
+    {
+        var ext = Path.GetExtension(fileName).ToLowerInvariant();
+        return ext switch
+        {
+            ".txt" or ".text" => "TXT 文本",
+            ".md" => "Markdown 文本",
+            ".pdf" => "PDF 文档",
+            ".epub" => "EPUB 电子书",
+            ".mobi" => "MOBI 电子书",
+            ".azw" or ".azw3" => "AZW 电子书",
+            ".json" => "JSON 知识库",
+            _ => "文档"
+        };
+    }
+
+    private static string FileIcon(string fileName)
+    {
+        var ext = Path.GetExtension(fileName).ToLowerInvariant();
+        return ext switch
+        {
+            ".pdf" => "📕",
+            ".epub" => "📗",
+            ".mobi" => "📙",
+            ".azw" or ".azw3" => "📚",
+            ".json" => "📘",
+            _ => "📄"
+        };
+    }
+
+    private static string FormatSize(long bytes)
+    {
+        if (bytes >= 1_000_000) return $"{bytes / 1_000_000.0:0.0} MB";
+        if (bytes >= 1_000) return $"{bytes / 1000.0:0.0} KB";
+        return $"{bytes} B";
+    }
+}

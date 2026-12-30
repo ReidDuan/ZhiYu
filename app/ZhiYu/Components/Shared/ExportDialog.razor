@@ -1,0 +1,67 @@
+@inject AppStore Store
+@inject PlatformService Platform
+@inject UiService Ui
+
+<BottomSheet Title="@Title" Subtitle="导出内容仅包含知识库与学习条目，不包含 API Key、对话记录或模型配置。" OnClose="OnClose" Tall="true">
+    <ChildContent>
+    <div class="export-meta">
+        <span class="pill soft">@_kbCount 个知识库</span>
+        <span class="pill soft">@_entryCount 个条目</span>
+        <span class="pill soft">@(_json.Length / 1024 + 1) KB</span>
+    </div>
+    <textarea class="field textarea export-textarea" readonly value="@_json" aria-label="导出的 JSON 内容" spellcheck="false"></textarea>
+    <div class="field-hint">可以复制 JSON 保存到其他笔记，或通过系统分享发送到文件、网盘与聊天应用。再次导入知屿即可恢复。</div>
+    </ChildContent>
+    <FooterContent>
+        <button class="btn btn-secondary" @onclick="OnClose">关闭</button>
+        <button class="btn btn-secondary" @onclick="CopyAsync">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/></svg>
+            复制 JSON
+        </button>
+        <button class="btn btn-primary" @onclick="ShareAsync" disabled="@_sharing">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 7.5L12 3.5l4 4M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/></svg>
+            @(_sharing ? "正在打开…" : "分享 / 保存文件")
+        </button>
+    </FooterContent>
+</BottomSheet>
+
+@code {
+    [Parameter] public string? KbId { get; set; }
+    [Parameter] public string Title { get; set; } = "导出全部知识库";
+    [Parameter] public EventCallback OnClose { get; set; }
+    private string _json = "";
+    private int _kbCount;
+    private int _entryCount;
+    private bool _sharing;
+
+    protected override void OnInitialized()
+    {
+        var ids = string.IsNullOrWhiteSpace(KbId) ? null : new[] { KbId };
+        _json = Store.ExportKnowledgeBasesJson(ids);
+        _kbCount = ids is null ? Store.State.KnowledgeBases.Count : (Store.FindKb(KbId) is null ? 0 : 1);
+        _entryCount = string.IsNullOrWhiteSpace(KbId)
+            ? Store.State.KnowledgeBases.Sum(k => k.Entries.Count)
+            : Store.FindKb(KbId)?.Entries.Count ?? 0;
+    }
+
+    private async Task CopyAsync()
+    {
+        var ok = await Platform.CopyTextAsync(_json);
+        Ui.Toast(ok ? "已复制导出内容到剪贴板" : "复制失败，请长按文本框全选复制");
+    }
+
+    private async Task ShareAsync()
+    {
+        if (_sharing) return;
+        _sharing = true;
+        try
+        {
+            var ok = await Platform.ShareFileAsync($"zhiyu-knowledge-{DateTime.Now:yyyyMMdd-HHmm}.json", _json);
+            if (!ok) Ui.Toast("无法打开系统分享，可改用「复制 JSON」");
+        }
+        finally
+        {
+            _sharing = false;
+        }
+    }
+}

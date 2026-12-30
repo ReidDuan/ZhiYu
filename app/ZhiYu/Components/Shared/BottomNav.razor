@@ -1,0 +1,44 @@
+<nav class="bottom-nav" aria-label="主导航">
+    <button class="nav-item @(Active == "home" ? "active" : "")" @onclick='() => Select("home")' aria-label="学习台" aria-current="@(Active == "home" ? "page" : null)">
+        <span class="nav-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 5.6c2.8-.7 5.5-.2 8 1.5 2.5-1.7 5.2-2.2 8-1.5v12c-2.8-.7-5.5-.2-8 1.5-2.5-1.7-5.2-2.2-8-1.5z"/>
+                <path d="M12 7.1v12"/>
+            </svg>
+        </span>
+        <span class="nav-label">学习</span>
+    </button>
+    <button class="nav-item @(Active == "knowledge" ? "active" : "")" @onclick='() => Select("knowledge")' aria-label="知识库" aria-current="@(Active == "knowledge" ? "page" : null)">
+        <span class="nav-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 6.2c2.7-.7 5.4-.5 8 .9 2.6-1.4 5.3-1.6 8-.9v12c-2.7-.7-5.4-.5-8 .9-2.6-1.4-5.3-1.6-8-.9z"/>
+                <path d="M8 10h1.5M8 13h1.5M14.5 10H16M14.5 13H16"/>
+            </svg>
+        </span>
+        <span class="nav-label">知识库</span>
+    </button>
+    <button class="nav-item @(Active == "chat" ? "active" : "")" @onclick='() => Select("chat")' aria-label="对话" aria-current="@(Active == "chat" ? "page" : null)">
+        <span class="nav-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 5.8h14a2.2 2.2 0 0 1 2.2 2.2v7.4a2.2 2.2 0 0 1-2.2 2.2h-7.6l-4.6 2.8v-2.8H5A2.2 2.2 0 0 1 2.8 15.4V8A2.2 2.2 0 0 1 5 5.8z"/>
+                <path d="M8 11h.01M12 11h.01M16 11h.01" stroke-width="2.6"/>
+            </svg>
+        </span>
+        <span class="nav-label">对话</span>
+    </button>
+    <button class="nav-item @(Active == "settings" ? "active" : "")" @onclick='() => Select("settings")' aria-label="我的" aria-current="@(Active == "settings" ? "page" : null)">
+        <span class="nav-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="8" r="3.6"/>
+                <path d="M4.8 20c.8-3.7 3.6-5.6 7.2-5.6s6.4 1.9 7.2 5.6"/>
+            </svg>
+        </span>
+        <span class="nav-label">我的</span>
+    </button>
+</nav>
+
+@code {
+    [Parameter] public string Active { get; set; } = "home";
+    [Parameter] public EventCallback<string> OnSelect { get; set; }
+    private Task Select(string tab) => OnSelect.InvokeAsync(tab);
+}

@@ -1,0 +1,11 @@
+<ContentPage xmlns:local="clr-namespace:ZhiYu"
+             xmlns:pages="clr-namespace:ZhiYu.Components.Pages"
+             x:Class="ZhiYu.MainPage">
+
+    <BlazorWebView x:Name="blazorWebView" HostPage="wwwroot/index.html">
+        <BlazorWebView.RootComponents>
+            <RootComponent Selector="#app" ComponentType="{x:Type pages:AppShell}" />
+        </BlazorWebView.RootComponents>
+    </BlazorWebView>
+
+</ContentPage>

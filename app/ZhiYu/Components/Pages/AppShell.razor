@@ -1,0 +1,398 @@
+@inject AppStore Store
+@inject UiService Ui
+@inject IJSRuntime JS
+@implements IDisposable
+
+<div class="app-frame @(ShowNav ? "" : "no-nav") @(ScaleClass)">
+    @if (!_ready && !_fatal)
+    {
+        <div class="boot-screen">
+            <BrandMark Size="76" />
+            <h1>知屿</h1>
+            <p>把知识，学成自己的岛</p>
+            <span class="boot-dots"><i></i><i></i><i></i></span>
+        </div>
+    }
+    else if (_fatal)
+    {
+        <div class="boot-screen">
+            <BrandMark Size="64" />
+            <h1>没能打开你的岛屿</h1>
+            <p>@_fatalMessage</p>
+            <button class="btn btn-primary" @onclick="RetryInitAsync">重新尝试</button>
+        </div>
+    }
+    else
+    {
+        <ErrorBoundary @ref="_errorBoundary">
+            <ChildContent>
+                <div class="app-main">
+                    @if (_tab == "home")
+                    {
+                        <HomePage @key="_homeKey"
+                                  OnOpenEntry="OpenReader"
+                                  OnOpenKb="GoKbAsync"
+                                  OnOpenChat="GoChatFromHomeAsync"
+                                  OnGoTab="GoTabAsync"
+                                  OnStartChat="StartNewChatAsync" />
+                    }
+                    else if (_tab == "knowledge")
+                    {
+                        <KnowledgePage @key="_knowledgeKey"
+                                       InitialKbId="@_pendingKbId"
+                                       OnOpenEntry="OpenReader"
+                                       OnEditEntry="OnEditEntryRequested"
+                                       OnAddEntry="OnAddEntryRequested"
+                                       OnSubpageChanged="OnKnowledgeSubpageChanged" />
+                    }
+                    else if (_tab == "chat")
+                    {
+                        <ChatPage @key="_chatKey"
+                                  InitialConversationId="@_pendingChatId"
+                                  StartNewChat="@_startNewChat"
+                                  OnOpenEntry="OpenReader"
+                                  OnSubpageChanged="OnChatSubpageChanged"
+                                  OnConfigureProvider="GoConfigureProviderAsync" />
+                    }
+                    else if (_tab == "settings")
+                    {
+                        <SettingsPage @key="_settingsKey" InitialEditProviderId="@_pendingSettingsProviderId" />
+                    }
+                </div>
+            </ChildContent>
+            <ErrorContent Context="ex">
+                <div class="error-screen">
+                    <div class="empty-art">🛠️</div>
+                    <h2>这一页遇到了一点问题</h2>
+                    <p>你的知识库与对话仍然安全地保存在本机。可以重新载入这一页继续使用。</p>
+                    <div class="error-detail">@AppPalette.Truncate(ex?.Message, 120)</div>
+                    <button class="btn btn-primary" @onclick="RecoverError">重新载入这一页</button>
+                </div>
+            </ErrorContent>
+        </ErrorBoundary>
+
+        @if (ShowNav)
+        {
+            <BottomNav Active="@_tab" OnSelect="GoTabAsync" />
+        }
+        <ToastHost Message="@_toastMessage" Visible="@_toastVisible" />
+    }
+
+    @if (_ready)
+    {
+        @if (!string.IsNullOrWhiteSpace(_readerKbId) && !string.IsNullOrWhiteSpace(_readerEntryId))
+        {
+            <ReaderOverlay KbId="@_readerKbId" EntryId="@_readerEntryId" OnClose="CloseReader" OnEdit="OnReaderEdit" />
+        }
+        @if (_editorOpen)
+        {
+            <EntryEditorOverlay KbId="@_editorKbId" EntryId="@_editorEntryId" OnClose="CloseEditor" OnSaved="OnEditorSaved" OnDeleted="OnEditorDeleted" />
+        }
+    }
+</div>
+
+@code {
+    private string _tab = "home";
+    private bool _ready;
+    private bool _fatal;
+    private string _fatalMessage = "";
+    private bool _firstRendered;
+    private ErrorBoundary? _errorBoundary;
+
+    private int _homeKey;
+    private int _knowledgeKey;
+    private int _chatKey;
+    private int _settingsKey;
+    private string? _pendingKbId;
+    private string? _pendingChatId;
+    private bool _startNewChat;
+    private string? _pendingSettingsProviderId;
+    private bool _knowledgeSubpage;
+    private bool _chatSubpage;
+
+    private string? _readerKbId;
+    private string? _readerEntryId;
+    private bool _editorOpen;
+    private string _editorKbId = "";
+    private string? _editorEntryId;
+
+    private string? _toastMessage;
+    private bool _toastVisible;
+    private CancellationTokenSource? _toastCts;
+    private bool _disposed;
+
+    private bool ShowNav => _ready && !_fatal && !(_tab == "knowledge" && _knowledgeSubpage) && !(_tab == "chat" && _chatSubpage);
+    private string ScaleClass => Store.State.Settings.FontScale == "large" ? "font-large" : "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Store.Changed += OnStoreChanged;
+        Ui.ToastRequested += OnToastRequested;
+        await TryInitializeAsync();
+    }
+
+    private async Task TryInitializeAsync()
+    {
+        try
+        {
+            await Store.InitializeAsync();
+            _fatal = false;
+            _ready = true;
+            if (!string.IsNullOrWhiteSpace(Store.StartupNotice))
+            {
+                var notice = Store.StartupNotice!;
+                _ = ShowToastAsync(notice);
+            }
+            // 初始化可能晚于首次渲染；状态读取完成后补一次外观同步，
+            // 否则保存的护眼/深色主题在冷启动时可能被默认浅色覆盖。
+            await ApplyAppearanceAsync();
+        }
+        catch (Exception)
+        {
+            _fatal = true;
+            _ready = false;
+            _fatalMessage = "本地数据暂时无法读取。请重试；如果问题持续出现，可以在系统设置中清除应用数据后再打开。";
+        }
+    }
+
+    private async Task RetryInitAsync()
+    {
+        _fatal = false;
+        await TryInitializeAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _firstRendered = true;
+            await ApplyAppearanceAsync();
+        }
+    }
+
+    private async Task ApplyAppearanceAsync()
+    {
+        if (!_firstRendered) return;
+        try
+        {
+            var s = Store.State.Settings;
+            var resolved = await JS.InvokeAsync<string>("zhiyu.applyAppearance", s.Theme, s.FontScale);
+            SystemUiHelper.SetDarkTheme(string.Equals(resolved, "dark", StringComparison.OrdinalIgnoreCase));
+        }
+        catch
+        {
+            // JS 尚未就绪或页面正在销毁时忽略，下一次状态变化会重新同步外观。
+        }
+    }
+
+    private void OnStoreChanged()
+    {
+        if (_disposed) return;
+        _ = InvokeAsync(async () =>
+        {
+            if (_disposed) return;
+            if (_editorOpen && Store.FindKb(_editorKbId) is null)
+            {
+                _editorOpen = false;
+                _editorEntryId = null;
+            }
+            await ApplyAppearanceAsync();
+            StateHasChanged();
+        });
+    }
+
+    private void OnToastRequested(string message)
+    {
+        if (_disposed) return;
+        _ = InvokeAsync(() => ShowToastAsync(message));
+    }
+
+    private async Task ShowToastAsync(string message)
+    {
+        if (_disposed) return;
+        try { _toastCts?.Cancel(); } catch { }
+        _toastCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _toastCts = cts;
+        _toastMessage = message;
+        _toastVisible = true;
+        StateHasChanged();
+        try
+        {
+            await Task.Delay(2800, cts.Token);
+            if (!_disposed && _toastCts == cts)
+            {
+                _toastVisible = false;
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private Task GoTabAsync(string tab)
+    {
+        _pendingKbId = null;
+        _pendingChatId = null;
+        _startNewChat = false;
+        _pendingSettingsProviderId = null;
+        _knowledgeSubpage = false;
+        _chatSubpage = false;
+        _tab = tab;
+        switch (tab)
+        {
+            case "home": _homeKey++; break;
+            case "knowledge": _knowledgeKey++; break;
+            case "chat": _chatKey++; break;
+            case "settings": _settingsKey++; break;
+        }
+        return Task.CompletedTask;
+    }
+
+    private Task GoKbAsync(string kbId)
+    {
+        _pendingKbId = kbId;
+        _pendingChatId = null;
+        _startNewChat = false;
+        _pendingSettingsProviderId = null;
+        _chatSubpage = false;
+        _knowledgeSubpage = true;
+        _knowledgeKey++;
+        _tab = "knowledge";
+        return Task.CompletedTask;
+    }
+
+    private Task GoChatFromHomeAsync(string conversationId)
+    {
+        _pendingKbId = null;
+        _pendingChatId = conversationId;
+        _startNewChat = false;
+        _pendingSettingsProviderId = null;
+        _knowledgeSubpage = false;
+        _chatSubpage = true;
+        _chatKey++;
+        _tab = "chat";
+        return Task.CompletedTask;
+    }
+
+    private Task StartNewChatAsync()
+    {
+        _pendingKbId = null;
+        _pendingChatId = null;
+        _startNewChat = true;
+        _pendingSettingsProviderId = null;
+        _knowledgeSubpage = false;
+        _chatSubpage = false;
+        _chatKey++;
+        _tab = "chat";
+        return Task.CompletedTask;
+    }
+
+    private Task GoConfigureProviderAsync(string providerId)
+    {
+        _pendingKbId = null;
+        _pendingChatId = null;
+        _startNewChat = false;
+        _knowledgeSubpage = false;
+        _chatSubpage = false;
+        _pendingSettingsProviderId = providerId;
+        _settingsKey++;
+        _tab = "settings";
+        return Task.CompletedTask;
+    }
+
+    private void OnKnowledgeSubpageChanged(bool inSubpage)
+    {
+        _knowledgeSubpage = inSubpage;
+    }
+
+    private void OnChatSubpageChanged(bool inSubpage)
+    {
+        _chatSubpage = inSubpage;
+    }
+
+    private void OpenReader(EntryRef entry)
+    {
+        _readerKbId = entry.KbId;
+        _readerEntryId = entry.EntryId;
+    }
+
+    private void CloseReader()
+    {
+        _readerKbId = null;
+        _readerEntryId = null;
+    }
+
+    private void OnReaderEdit(string entryId)
+    {
+        if (string.IsNullOrWhiteSpace(_readerKbId)) return;
+        _editorKbId = _readerKbId;
+        _editorEntryId = entryId;
+        _editorOpen = true;
+    }
+
+    private void OnEditEntryRequested(EntryRef entry)
+    {
+        _editorKbId = entry.KbId;
+        _editorEntryId = entry.EntryId;
+        _editorOpen = true;
+    }
+
+    private void OnAddEntryRequested(string kbId)
+    {
+        _editorKbId = kbId;
+        _editorEntryId = null;
+        _editorOpen = true;
+    }
+
+    private void CloseEditor()
+    {
+        _editorOpen = false;
+        _editorEntryId = null;
+    }
+
+    private void OnEditorSaved()
+    {
+        _editorOpen = false;
+        _editorEntryId = null;
+    }
+
+    private void OnEditorDeleted()
+    {
+        if (_readerKbId == _editorKbId && _readerEntryId == _editorEntryId)
+        {
+            _readerKbId = null;
+            _readerEntryId = null;
+        }
+        _editorOpen = false;
+        _editorEntryId = null;
+    }
+
+    private void RecoverError()
+    {
+        _readerKbId = null;
+        _readerEntryId = null;
+        _editorOpen = false;
+        _pendingKbId = null;
+        _pendingChatId = null;
+        _startNewChat = false;
+        _knowledgeSubpage = false;
+        _chatSubpage = false;
+        switch (_tab)
+        {
+            case "home": _homeKey++; break;
+            case "knowledge": _knowledgeKey++; break;
+            case "chat": _chatKey++; break;
+            case "settings": _settingsKey++; break;
+        }
+        _errorBoundary?.Recover();
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Store.Changed -= OnStoreChanged;
+        Ui.ToastRequested -= OnToastRequested;
+        try { _toastCts?.Cancel(); } catch { }
+        _toastCts?.Dispose();
+    }
+}

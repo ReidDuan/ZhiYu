@@ -1,0 +1,873 @@
+@inject AppStore Store
+@inject UiService Ui
+@inject PlatformService Platform
+@inject AiChatService Ai
+@implements IDisposable
+
+<div class="page settings-page">
+    <div class="page-scroll">
+        <header class="page-head">
+            <div>
+                <span class="eyebrow">MY ISLAND</span>
+                <h1>我的</h1>
+                <p>管理模型、外观与本地数据</p>
+            </div>
+        </header>
+
+        <section class="profile-card">
+            <BrandMark Size="56" />
+            <div class="profile-copy">
+                <strong>知屿学习者</strong>
+                <span>@Store.State.KnowledgeBases.Count 座知识岛 · @Store.State.KnowledgeBases.Sum(k => k.Entries.Count) 条笔记 · @Store.State.Conversations.Count 个对话</span>
+            </div>
+            <span class="version-badge">v@(Platform.AppVersion)</span>
+        </section>
+
+        <section class="settings-section">
+            <div class="section-head">
+                <div>
+                    <h2>AI 模型</h2>
+                    <p>不提供内置模型，仅使用你添加的模型</p>
+                </div>
+                <button class="btn btn-secondary btn-sm" @onclick="AddProvider">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    添加
+                </button>
+            </div>
+            @if (Store.State.Providers.Count == 0)
+            {
+                <div class="provider-empty">
+                    <span class="provider-empty-icon" aria-hidden="true">🧩</span>
+                    <strong>还没有 AI 模型</strong>
+                    <p>知屿不提供内置模型。点击右上角的「添加」，配置你自己的 OpenAI 兼容、Claude 或 Gemini 模型，保存后即可开始对话。</p>
+                </div>
+            }
+            else
+            {
+                <div class="provider-list">
+                    @foreach (var p in Store.State.Providers)
+                    {
+                        var ready = ProviderReady(p);
+                        <button class="provider-row" @onclick="() => OpenProviderEditorAsync(p.Id)">
+                            <span class="provider-row-icon" style="background:@AppPalette.SoftColor(p.Color); color:@p.Color">@p.Icon</span>
+                            <span class="provider-row-body">
+                                <span class="provider-row-name"><strong>@p.Name</strong></span>
+                                <small>@ProviderRowSubtitle(p)</small>
+                            </span>
+                            <span class="provider-row-right">
+                                @if (ready)
+                                {
+                                    <span class="pill green">已配置</span>
+                                }
+                                else
+                                {
+                                    <span class="pill warn">待配置 Key</span>
+                                }
+                                <span class="chev">›</span>
+                            </span>
+                        </button>
+                    }
+                </div>
+            }
+            <p class="settings-note">API Key 仅保存在系统安全存储；「开放 API 预设」保存在本机：JSON 对象合并进每次请求体，普通文本作为额外系统指令。请勿写入 API Key 或 Header。回答由所选服务商生成，质量取决于所选模型与网络状况。</p>
+        </section>
+
+        <section class="settings-section">
+            <div class="section-head">
+                <div>
+                    <h2>外观</h2>
+                    <p>白天是一页纸，夜里是一盏灯</p>
+                </div>
+            </div>
+            <div class="setting-card">
+                <div class="setting-label">
+                    <strong>主题</strong>
+                    <small>浅色纸页、护眼暖纸或深色夜间</small>
+                </div>
+                <div class="segmented three" role="radiogroup" aria-label="主题">
+                    <button class="@(Theme == "light" ? "active" : "")" role="radio" aria-checked="@(Theme == "light" ? "true" : "false")" @onclick='() => SetThemeAsync("light")'>
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.8v2.2M12 19v2.2M2.8 12H5M19 12h2.2M5.5 5.5l1.5 1.5M17 17l1.5 1.5M18.5 5.5L17 7M7 17l-1.5 1.5"/></svg>
+                        浅色
+                    </button>
+                    <button class="@(Theme == "eye" ? "active" : "")" role="radio" aria-checked="@(Theme == "eye" ? "true" : "false")" @onclick='() => SetThemeAsync("eye")'>
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c0-7 4.8-12.4 14.2-13.3C19.5 14.9 14.6 20 7.6 20c-1 0-1.9-.3-2.6-1z"/><path d="M5 19c3.2-4.3 6.6-7 11-9.3"/></svg>
+                        护眼
+                    </button>
+                    <button class="@(Theme == "dark" ? "active" : "")" role="radio" aria-checked="@(Theme == "dark" ? "true" : "false")" @onclick='() => SetThemeAsync("dark")'>
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 14.5A8.2 8.2 0 0 1 9.5 4.5 8.2 8.2 0 1 0 19.5 14.5z"/></svg>
+                        深色
+                    </button>
+                </div>
+            </div>
+            <div class="setting-card horizontal">
+                <div class="setting-label">
+                    <strong>字体大小</strong>
+                    <small>“大号”更适合长时间阅读</small>
+                </div>
+                <div class="segmented two" role="radiogroup" aria-label="字体大小">
+                    <button class="@(FontScale == "standard" ? "active" : "")" role="radio" aria-checked="@(FontScale == "standard" ? "true" : "false")" @onclick='() => SetFontScaleAsync("standard")'>标准</button>
+                    <button class="@(FontScale == "large" ? "active" : "")" role="radio" aria-checked="@(FontScale == "large" ? "true" : "false")" @onclick='() => SetFontScaleAsync("large")'>大号</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="settings-section">
+            <div class="section-head">
+                <div>
+                    <h2>数据与隐私</h2>
+                    <p>知识库属于你，随时可以带走</p>
+                </div>
+            </div>
+            <div class="settings-list">
+                <button class="settings-row" @onclick="() => _showImport = true">
+                    <span class="settings-row-icon green">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7.5 11.5L12 16l4.5-4.5M4 17v2a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-2"/></svg>
+                    </span>
+                    <span class="settings-row-copy"><strong>导入知识库</strong><small>从 JSON 文件或粘贴内容导入</small></span>
+                    <span class="chev">›</span>
+                </button>
+                <button class="settings-row" @onclick="OpenExportAll" disabled="@(Store.State.KnowledgeBases.Count == 0)">
+                    <span class="settings-row-icon amber">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/></svg>
+                    </span>
+                    <span class="settings-row-copy"><strong>导出全部知识库</strong><small>仅导出内容，不含 API Key 与对话记录</small></span>
+                    <span class="chev">›</span>
+                </button>
+                <button class="settings-row" @onclick="() => _showPrivacy = true">
+                    <span class="settings-row-icon blue">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l7 2.7v5.4c0 4.2-2.8 7.4-7 9-4.2-1.6-7-4.8-7-9V6.2z"/><path d="M9 12l2.2 2.2L15.3 10"/></svg>
+                    </span>
+                    <span class="settings-row-copy"><strong>AI 与隐私说明</strong><small>密钥、联网与引用来源如何处理</small></span>
+                    <span class="chev">›</span>
+                </button>
+            </div>
+            <div class="settings-list danger-zone">
+                <button class="settings-row" @onclick="() => _confirmClearConversations = true" disabled="@(Store.State.Conversations.Count == 0)">
+                    <span class="settings-row-icon neutral">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.8h16a1.3 1.3 0 0 1 1.3 1.3v7.8a1.3 1.3 0 0 1-1.3 1.3H9.5L5 20.5v-3.3H4A1.3 1.3 0 0 1 2.7 16V8.1A1.3 1.3 0 0 1 4 6.8z"/><path d="M8 11.5h8"/></svg>
+                    </span>
+                    <span class="settings-row-copy"><strong>清空全部对话</strong><small>保留知识库与模型配置</small></span>
+                    <span class="chev">›</span>
+                </button>
+                <button class="settings-row danger" @onclick="() => _confirmReset = true">
+                    <span class="settings-row-icon danger">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4.8h6V7M6.5 7l.8 12.2a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4L17.5 7M10 11v6M14 11v6"/></svg>
+                    </span>
+                    <span class="settings-row-copy"><strong>重置全部数据</strong><small>恢复内置示例，并删除知识库、对话与已保存的 API Key</small></span>
+                    <span class="chev">›</span>
+                </button>
+            </div>
+        </section>
+
+    </div>
+</div>
+
+@if (_showProviderEditor && _draftProvider is not null)
+{
+    <BottomSheet Title="@SheetTitle" Subtitle="@SheetSubtitle" OnClose="CloseProviderEditor" DismissOnBackdrop="false" Tall="true">
+        <HeaderActions>
+            <button type="button" id="provider-save-btn" class="sheet-save-btn" disabled="@(!CanSave)" @onclick="SaveProviderAsync">@(_savingProvider ? "正在保存…" : "保存")</button>
+        </HeaderActions>
+        <ChildContent>
+            <div class="provider-form">
+                <div class="form-group">
+                    <div class="label-row">
+                        <label class="form-label" for="provider-name-input">名称 <span class="required">*</span></label>
+                        <span class="field-count">@((_draftProvider.Name ?? "").Length) / 24</span>
+                    </div>
+                    <input id="provider-name-input" class="field" type="text" maxlength="24" required placeholder="例如：日常问答" @bind="_draftProvider.Name" @bind:event="oninput" />
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" id="provider-protocol-label">协议 <span class="required">*</span></label>
+                    <div class="protocol-options" role="radiogroup" aria-labelledby="provider-protocol-label">
+                        <button type="button" class="protocol-option @(IsProtocol(ProviderProtocols.OpenAi) ? "selected" : "")" data-protocol="@ProviderProtocols.OpenAi" role="radio" aria-checked="@(IsProtocol(ProviderProtocols.OpenAi) ? "true" : "false")" @onclick="() => SelectProtocol(ProviderProtocols.OpenAi)">OpenAI 兼容</button>
+                        <button type="button" class="protocol-option @(IsProtocol(ProviderProtocols.Claude) ? "selected" : "")" data-protocol="@ProviderProtocols.Claude" role="radio" aria-checked="@(IsProtocol(ProviderProtocols.Claude) ? "true" : "false")" @onclick="() => SelectProtocol(ProviderProtocols.Claude)">Claude</button>
+                        <button type="button" class="protocol-option @(IsProtocol(ProviderProtocols.Gemini) ? "selected" : "")" data-protocol="@ProviderProtocols.Gemini" role="radio" aria-checked="@(IsProtocol(ProviderProtocols.Gemini) ? "true" : "false")" @onclick="() => SelectProtocol(ProviderProtocols.Gemini)">Gemini</button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="provider-key-input">
+                        API Key
+                        @if (IsNewProvider)
+                        {
+                            <span class="required">*</span>
+                        }
+                        else
+                        {
+                            <span class="optional">留空表示不修改</span>
+                        }
+                    </label>
+                    <div class="secret-field">
+                        <input id="provider-key-input" class="field mono-input" type="@(_showKey ? "text" : "password")" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="@KeyPlaceholder" @bind="_apiKeyInput" @bind:event="oninput" aria-describedby="key-hint" />
+                        <button type="button" class="secret-toggle" aria-label="@(_showKey ? "隐藏 API Key" : "显示 API Key")" @onclick="() => _showKey = !_showKey">
+                            @if (_showKey)
+                            {
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 6.3A9.8 9.8 0 0 1 12 6.2c5 0 8.5 3.4 10 5.8-.5.9-1.5 2.2-3 3.4M6.4 7.8C4.3 9.2 2.9 11 2 12c1.5 2.4 5 5.8 10 5.8 1.2 0 2.4-.2 3.5-.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+                            }
+                            else
+                            {
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12c1.5-2.4 5-5.8 10-5.8s8.5 3.4 10 5.8c-1.5 2.4-5 5.8-10 5.8S3.5 14.4 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                            }
+                        </button>
+                    </div>
+                    @if (_editingHasStoredKey)
+                    {
+                        <div class="field-hint" id="key-hint">
+                            @if (!_removingKey)
+                            {
+                                <button type="button" class="inline-link danger" @onclick="() => _removingKey = true">移除已保存的密钥</button>
+                            }
+                            else
+                            {
+                                <span class="key-saved-hint warning">保存后将移除已保存的密钥。</span>
+                                <button type="button" class="inline-link" @onclick="() => _removingKey = false">取消移除</button>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="provider-url-input">URL <span class="required">*</span></label>
+                    <input id="provider-url-input" class="field mono-input" type="url" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="@UrlPlaceholder" @bind="_draftProvider.BaseUrl" @bind:event="oninput" />
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="provider-model-input">模型 ID <span class="required">*</span></label>
+                    <div class="model-pick-row">
+                        <input id="provider-model-input" class="field mono-input" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="@ModelPlaceholder" @bind="_draftProvider.Model" @bind:event="oninput" />
+                        <div class="model-action-row">
+                            <button type="button" id="provider-fetch-models-btn" class="btn btn-secondary btn-sm model-fetch-btn" disabled="@(_fetchingModels || _savingProvider)" @onclick="FetchModelsAsync">@(_fetchingModels ? "正在获取…" : "获取模型")</button>
+                            <button type="button" id="provider-test-btn" class="btn btn-secondary btn-sm" disabled="@_testing" @onclick="TestConnectionAsync">@(_testing ? "正在测试…" : "API 测试")</button>
+                        </div>
+                    </div>
+                    @if (_testResult is not null)
+                    {
+                        <div class="inline-message @(_testResult.Success ? "success" : "error")" role="status">
+                            <span>@(_testResult.Success ? "✓ " : "✕ ")</span><span>@_testResult.Message</span>
+                        </div>
+                    }
+                    @if (_fetchedModels.Count > 0)
+                    {
+                        <div class="model-options-meta">
+                            <span>已获取 @_fetchedModels.Count 个模型</span>
+                            <span>点击选择</span>
+                        </div>
+                        <div id="provider-model-options" class="model-options" role="listbox" aria-label="可用模型">
+                            @foreach (var modelId in _fetchedModels)
+                            {
+                                var selected = string.Equals((_draftProvider.Model ?? "").Trim(), modelId, StringComparison.Ordinal);
+                                <button type="button" @key="modelId" class="model-option @(selected ? "selected" : "")" role="option" aria-selected="@(selected ? "true" : "false")" title="@modelId" @onclick="() => SelectModel(modelId)">@modelId</button>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" id="provider-vendor-label">服务商</label>
+                    <div class="protocol-options vendor-options" role="radiogroup" aria-labelledby="provider-vendor-label" aria-label="服务商">
+                        @foreach (var vendor in VendorOptions)
+                        {
+                            var vendorSelected = ProviderVendors.Normalize(_draftProvider.Vendor) == vendor.Value;
+                            <button type="button" id="provider-vendor-@vendor.Value" class="protocol-option vendor-option @(vendorSelected ? "selected" : "")" data-vendor="@vendor.Value" role="radio" aria-checked="@(vendorSelected ? "true" : "false")" aria-label="@vendor.Label" @onclick="() => SelectVendor(vendor.Value)">@vendor.Label</button>
+                        }
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(VendorHint))
+                    {
+                        <div class="field-hint" id="provider-vendor-hint">@VendorHint</div>
+                    }
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="provider-preset-input">开放 API 预设<span class="optional">可选</span></label>
+                    <textarea id="provider-preset-input" class="field textarea mono-input provider-preset-input" rows="4" maxlength="8000" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="@PresetPlaceholder" @bind="_draftProvider.ApiPreset" @bind:event="oninput" aria-describedby="provider-preset-hint"></textarea>
+                    <div class="field-hint provider-preset-hint" id="provider-preset-hint">可填 JSON 对象（合并进请求体）或普通文本（作为额外系统指令）；勿写 API Key/Header。</div>
+                </div>
+
+                @if (!string.IsNullOrEmpty(_providerError))
+                {
+                    <div class="inline-message error" role="alert">@_providerError</div>
+                }
+
+                <div class="test-hint">测试会发送一条很短的请求，可能产生少量费用。</div>
+            </div>
+        </ChildContent>
+        <FooterContent>
+            @if (!IsNewProvider)
+            {
+                <button type="button" class="btn btn-ghost-danger btn-icon-text" @onclick="() => _confirmDeleteProvider = true" aria-label="删除模型">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4.8h6V7M6.5 7l.8 12.2a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4L17.5 7M10 11v6M14 11v6"/></svg>
+                    <span>删除模型</span>
+                </button>
+                <span class="flex-spacer"></span>
+            }
+        </FooterContent>
+    </BottomSheet>
+}
+
+@if (_confirmDeleteProvider && _draftProvider is not null)
+{
+    <ConfirmDialog Title="删除这个模型配置？" Message="@($"「{_draftProvider.Name}」的接口配置与已保存的 API Key 都会被删除；引用它的对话会需要重新选择 AI 模型。此操作无法恢复。")" ConfirmText="删除模型" Danger="true" OnCancel="() => _confirmDeleteProvider = false" OnConfirm="DeleteProviderAsync" />
+}
+
+@if (_confirmClearConversations)
+{
+    <ConfirmDialog Title="清空全部对话？" Message="@($"本机上的 {Store.State.Conversations.Count} 个对话、全部消息与引用记录都会被永久删除；知识库、学习进度与模型配置会保留。")" ConfirmText="清空全部对话" Danger="true" OnCancel="() => _confirmClearConversations = false" OnConfirm="ClearAllConversationsAsync" />
+}
+@if (_confirmReset)
+{
+            <ConfirmDialog Title="重置全部数据？" Message="知识库、学习进度、书单老师、所有对话、模型配置与已保存的 API Key 都会被永久删除，应用会恢复为初次打开时的内置示例知识库，且不包含任何 AI 模型或老师。此操作无法恢复。" ConfirmText="重置全部数据" Danger="true" OnCancel="() => _confirmReset = false" OnConfirm="ResetAllAsync" />
+}
+@if (_showImport)
+{
+    <ImportDialog OnClose="() => _showImport = false" />
+}
+@if (_showExport)
+{
+    <ExportDialog Title="导出全部知识库" OnClose="() => _showExport = false" />
+}
+@if (_showPrivacy)
+{
+    <BottomSheet Title="AI 与隐私说明" Subtitle="清楚知道你的内容去了哪里" OnClose="() => _showPrivacy = false" Tall="true">
+    <ChildContent>
+        <div class="privacy-body">
+            <h3>你的知识库保存在哪里？</h3>
+            <p>知识库/书籍正文、学习进度、书单老师设定、对话记录与模型配置都以 JSON 形式保存在这台设备的应用私有目录中，不会自动上传到知屿的服务器（知屿也没有云端账号系统）。卸载应用或执行「重置全部数据」会清除这些本地内容。</p>
+            <h3>使用联网 AI 时</h3>
+            <p>知屿不内置任何 AI 模型。只有当你添加并选择某个模型、发送消息时，知屿才会向该服务商发起请求。请求包含：你的问题、当前对话的最近几轮历史（不包含其他对话的历史）、所选模型、老师会话中你填写的老师名称与教学方式、当前书单中检索到的原文片段，以及你主动附加的图片。请勿在不信任的第三方服务中发送敏感内容。</p>
+            <p>回答会附带检索到的来源，但来源由本地检索产生，AI 可能引用不当或生成错误内容。请以来源原文和原始资料为准，尤其是考试、医疗、法律、财务等场景。</p>
+            <h3>DeepSeek 深度思考与智能搜索</h3>
+            <p>只有你选择的模型被识别为 DeepSeek 且使用 OpenAI 兼容协议时，对话页才会显示「深度思考」「智能搜索」两个开关，并可随对话保存。深度思考会让模型输出思考过程；开启智能搜索后，知屿会向 DeepSeek 声明联网工具，你的问题及生成的检索词会由 DeepSeek 服务端联网搜索，可能产生额外 Token 费用与耗时。回答中的「联网来源」是公网网页，不是你的本地书籍，也不代表知屿已核实其内容；本地书仍由知屿检索。</p>
+            <h3>开放 API 预设</h3>
+            <p>预设是你在模型配置中可选填的内容，保存在本机应用数据中：JSON 对象会合并进该模型的每次对话请求体，用于传递服务商支持的请求参数（如 reasoning_effort）；普通文本会作为额外系统指令加入对话。它不是可执行代码，也不是独立的「配置会话」请求（Chat API 无状态）；它不是密钥，请勿写入 API Key、Authorization 或 Header 等敏感字段（这些字段会被拒绝）。</p>
+            <h3>API Key 如何保护？</h3>
+            <p>API Key 只保存在本机的 Android 系统安全存储（Keystore 支持的加密存储）中，界面只显示是否已配置与掩码状态；它不会写入状态 JSON、导出文件、对话记录或日志。若系统安全存储不可用，密钥只在本次运行的内存中有效。请勿在截图、分享内容或导出文件中放入密钥。</p>
+            <h3>导入与导出</h3>
+            <p>导出文件仅包含知识库与学习条目，不包含 API Key、对话记录或模型配置。导入时只读取知识库字段，不执行 JSON 中的脚本，也不会读取密钥。</p>
+            <h3>自定义接口</h3>
+            <p>知屿支持三类模型接口：OpenAI 兼容、Claude 与 Gemini。URL 可以填写官方地址，也可以填写兼容相应协议的代理或自建服务；为便于连接本机或可信内网中的服务，应用允许 http:// 地址。在公共网络中使用时请优先选择 https://，并只使用你信任的服务。</p>
+            <h3>权限与统计</h3>
+            <p>知屿只申请联网权限（仅在使用你配置的模型时使用），不读取通讯录、位置、相册或短信，不集成广告与行为统计 SDK。</p>
+        </div>
+    </ChildContent>
+        <FooterContent>
+            <button class="btn btn-primary btn-block" @onclick="() => _showPrivacy = false">明白了</button>
+        </FooterContent>
+    </BottomSheet>
+}
+
+@code {
+    [Parameter] public string? InitialEditProviderId { get; set; }
+
+    private const string OpenAiDefaultUrl = "https://api.openai.com/v1";
+    private const string ClaudeDefaultUrl = "https://api.anthropic.com";
+    private const string GeminiDefaultUrl = "https://generativelanguage.googleapis.com/v1beta";
+
+    private static readonly string[] LegacyOpenAiDefaultUrls =
+    [
+        "https://api.deepseek.com",
+        "https://api.deepseek.com/v1",
+        "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        "https://open.bigmodel.cn/api/paas/v4"
+    ];
+
+    private readonly Dictionary<string, bool> _keyReady = new();
+    private readonly List<string> _fetchedModels = [];
+    private bool _autoEditHandled;
+
+    private bool _showProviderEditor;
+    private bool _editingIsNew;
+    private bool _editingHasStoredKey;
+    private ProviderDraft _draftProvider = new();
+    private string _apiKeyInput = "";
+    private bool _showKey;
+    private bool _removingKey;
+    private bool _fetchingModels;
+    private bool _testing;
+    private bool _savingProvider;
+    private AiTestResult? _testResult;
+    private string? _providerError;
+    private bool _confirmDeleteProvider;
+    private int _formGeneration;
+
+    private bool _showImport;
+    private bool _showExport;
+    private bool _showPrivacy;
+    private bool _confirmClearConversations;
+    private bool _confirmReset;
+
+    private string Theme => Store.State.Settings.Theme;
+    private string FontScale => Store.State.Settings.FontScale;
+    private bool IsNewProvider => _editingIsNew;
+
+    private string SheetTitle => IsNewProvider ? "添加 AI 模型" : "编辑 AI 模型";
+    private const string SheetSubtitle = "";
+    private string KeyPlaceholder => IsNewProvider
+        ? "粘贴 API Key"
+        : (_editingHasStoredKey ? "已保存，留空表示不修改" : "粘贴 API Key");
+    private string UrlPlaceholder => DefaultUrlFor(_draftProvider.Kind);
+    private const string ModelPlaceholder = "输入模型 ID";
+    private const string PresetPlaceholder = "{\"reasoning_effort\":\"high\"}\n或\n只依据所选书籍回答";
+
+    private static readonly (string Value, string Label)[] VendorOptions =
+    [
+        (ProviderVendors.Auto, "自动识别"),
+        (ProviderVendors.DeepSeek, "DeepSeek"),
+        (ProviderVendors.Generic, "通用")
+    ];
+
+    private bool HasStoredKeyAvailable => !IsNewProvider && _editingHasStoredKey && !_removingKey;
+
+    private string VendorHint
+    {
+        get
+        {
+            var protocol = ProviderProtocols.Normalize(_draftProvider.Kind);
+            var vendor = ProviderVendors.Normalize(_draftProvider.Vendor);
+            if (vendor == ProviderVendors.DeepSeek && protocol != ProviderProtocols.OpenAi)
+                return "当前协议不是 OpenAI 兼容，DeepSeek 专属功能不会生效。";
+            return "";
+        }
+    }
+
+    private bool CanSave =>
+        !_savingProvider
+        && !string.IsNullOrWhiteSpace(_draftProvider.Name)
+        && !string.IsNullOrWhiteSpace(_draftProvider.BaseUrl)
+        && !string.IsNullOrWhiteSpace(_draftProvider.Model)
+        && (!IsNewProvider || !string.IsNullOrWhiteSpace(_apiKeyInput));
+
+    protected override async Task OnInitializedAsync()
+    {
+        Store.Changed += OnStoreChanged;
+        await LoadKeyStatusesAsync();
+    }
+
+    private void OnStoreChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Store.Changed -= OnStoreChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_autoEditHandled || string.IsNullOrWhiteSpace(InitialEditProviderId)) return;
+        _autoEditHandled = true;
+        if (InitialEditProviderId == AppStore.AddProviderSentinel)
+        {
+            AddProvider();
+            StateHasChanged();
+        }
+        else if (Store.State.Providers.Any(p => p.Id == InitialEditProviderId))
+        {
+            await OpenProviderEditorAsync(InitialEditProviderId!);
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadKeyStatusesAsync()
+    {
+        var providers = Store.State.Providers.ToList();
+        var results = await Task.WhenAll(providers.Select(async p => (
+            p.Id,
+            Ready: !string.IsNullOrWhiteSpace(await Store.Secrets.GetAsync(p.Id)))));
+        _keyReady.Clear();
+        foreach (var item in results) _keyReady[item.Id] = item.Ready;
+    }
+
+    private bool ProviderReady(AiProvider p) =>
+        _keyReady.TryGetValue(p.Id, out var ready) && ready;
+
+    private string ProviderRowSubtitle(AiProvider p)
+    {
+        var model = string.IsNullOrWhiteSpace(p.Model) ? "尚未填写模型" : p.Model;
+        return $"{model} · {ProviderProtocols.Label(p.Kind)}";
+    }
+
+    private static string DefaultUrlFor(string? protocol) => ProviderProtocols.Normalize(protocol) switch
+    {
+        ProviderProtocols.Claude => ClaudeDefaultUrl,
+        ProviderProtocols.Gemini => GeminiDefaultUrl,
+        _ => OpenAiDefaultUrl
+    };
+
+    private static bool IsHttpUrl(string? value) =>
+        Uri.TryCreate((value ?? "").Trim(), UriKind.Absolute, out var uri)
+        && (uri.Scheme is "http" or "https");
+
+    private static bool IsAutoFillableUrl(string previousProtocol, string? currentUrl)
+    {
+        var url = (currentUrl ?? "").Trim().TrimEnd('/');
+        if (url.Length == 0) return true;
+        if (string.Equals(url, DefaultUrlFor(previousProtocol).TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+            return true;
+        return ProviderProtocols.Normalize(previousProtocol) == ProviderProtocols.OpenAi
+            && LegacyOpenAiDefaultUrls.Any(u => string.Equals(url, u, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task SetThemeAsync(string theme)
+    {
+        if (Store.State.Settings.Theme == theme) return;
+        await Store.UpdateAppearanceAsync(theme, Store.State.Settings.FontScale);
+    }
+
+    private async Task SetFontScaleAsync(string scale)
+    {
+        if (Store.State.Settings.FontScale == scale) return;
+        await Store.UpdateAppearanceAsync(Store.State.Settings.Theme, scale);
+    }
+
+    private void OpenExportAll()
+    {
+        if (Store.State.KnowledgeBases.Count == 0) return;
+        _showExport = true;
+    }
+
+    private void AddProvider()
+    {
+        _editingIsNew = true;
+        _editingHasStoredKey = false;
+        _draftProvider = new ProviderDraft
+        {
+            Id = Ids.New(),
+            Name = "",
+            Icon = "🧩",
+            Color = AppPalette.ProviderColors[0],
+            Kind = ProviderProtocols.OpenAi,
+            BaseUrl = "",
+            Model = "",
+            Vendor = ProviderVendors.Auto,
+            ApiPreset = ""
+        };
+        _apiKeyInput = "";
+        _showKey = false;
+        _removingKey = false;
+        _confirmDeleteProvider = false;
+        ResetTransientState();
+        _showProviderEditor = true;
+    }
+
+    private async Task OpenProviderEditorAsync(string id)
+    {
+        var p = Store.State.Providers.FirstOrDefault(x => x.Id == id);
+        if (p is null) return;
+        var stored = await Store.Secrets.GetAsync(p.Id);
+        _editingIsNew = false;
+        _editingHasStoredKey = !string.IsNullOrWhiteSpace(stored);
+        _draftProvider = new ProviderDraft
+        {
+            Id = p.Id,
+            Name = p.Name,
+            Icon = string.IsNullOrWhiteSpace(p.Icon) ? "🧩" : p.Icon,
+            Color = AppPalette.NormalizeColor(p.Color, AppPalette.ProviderColors[0]),
+            Kind = ProviderProtocols.Normalize(p.Kind),
+            BaseUrl = p.BaseUrl,
+            Model = p.Model,
+            Vendor = ProviderVendors.Normalize(p.Vendor),
+            ApiPreset = p.ApiPreset ?? ""
+        };
+        _apiKeyInput = "";
+        _showKey = false;
+        _removingKey = false;
+        _confirmDeleteProvider = false;
+        ResetTransientState();
+        _showProviderEditor = true;
+    }
+
+    private void CloseProviderEditor()
+    {
+        _showProviderEditor = false;
+        _confirmDeleteProvider = false;
+        _apiKeyInput = "";
+        _showKey = false;
+        _removingKey = false;
+        ResetTransientState();
+    }
+
+    private void ResetTransientState()
+    {
+        _formGeneration++;
+        _fetchingModels = false;
+        _testing = false;
+        _fetchedModels.Clear();
+        _testResult = null;
+        _providerError = null;
+    }
+
+    private bool IsProtocol(string protocol) =>
+        ProviderProtocols.Normalize(_draftProvider.Kind) == protocol;
+
+    private void SelectProtocol(string protocol)
+    {
+        var next = ProviderProtocols.Normalize(protocol);
+        var previous = ProviderProtocols.Normalize(_draftProvider.Kind);
+        if (next == previous) return;
+        _draftProvider.Kind = next;
+        if (IsAutoFillableUrl(previous, _draftProvider.BaseUrl))
+            _draftProvider.BaseUrl = DefaultUrlFor(next);
+        ResetTransientState();
+    }
+
+    private void SelectVendor(string vendor)
+    {
+        var next = ProviderVendors.Normalize(vendor);
+        if (ProviderVendors.Normalize(_draftProvider.Vendor) == next) return;
+        _draftProvider.Vendor = next;
+        _providerError = null;
+        _testResult = null;
+    }
+
+    private void SelectModel(string modelId)
+    {
+        _draftProvider.Model = modelId;
+        _providerError = null;
+    }
+
+    private enum ProviderAction { Save, Test, Fetch }
+
+    private bool ValidateDraft(ProviderAction action)
+    {
+        _providerError = null;
+        var name = (_draftProvider.Name ?? "").Trim();
+        var baseUrl = (_draftProvider.BaseUrl ?? "").Trim();
+        var model = (_draftProvider.Model ?? "").Trim();
+        if (action == ProviderAction.Save && name.Length == 0)
+        {
+            _providerError = "请填写模型名称。";
+            return false;
+        }
+        if (action != ProviderAction.Fetch
+            && !AiChatService.TryValidatePreset(_draftProvider.ApiPreset, out var presetError))
+        {
+            _providerError = string.IsNullOrWhiteSpace(presetError) ? "开放 API 预设格式不正确。" : presetError;
+            return false;
+        }
+        if (!IsHttpUrl(baseUrl))
+        {
+            _providerError = $"URL 需以 http:// 或 https:// 开头，例如：{DefaultUrlFor(_draftProvider.Kind)}。";
+            return false;
+        }
+        if (action != ProviderAction.Fetch && model.Length == 0)
+        {
+            _providerError = "请填写模型 ID。";
+            return false;
+        }
+        if (action == ProviderAction.Save)
+        {
+            if (IsNewProvider && string.IsNullOrWhiteSpace(_apiKeyInput))
+            {
+                _providerError = "请填写 API Key。";
+                return false;
+            }
+        }
+        else if (string.IsNullOrWhiteSpace(_apiKeyInput) && !HasStoredKeyAvailable)
+        {
+            _providerError = action == ProviderAction.Fetch
+                ? "请先填写 API Key，再获取模型。"
+                : "请先填写 API Key，再测试连接。";
+            return false;
+        }
+        return true;
+    }
+
+    private async Task<string> ResolveRequestKeyAsync()
+    {
+        var typed = (_apiKeyInput ?? "").Trim();
+        if (typed.Length > 0) return typed;
+        if (HasStoredKeyAvailable)
+            return ((await Store.Secrets.GetAsync(_draftProvider.Id)) ?? "").Trim();
+        return "";
+    }
+
+    private async Task FetchModelsAsync()
+    {
+        if (_fetchingModels || _savingProvider) return;
+        if (!ValidateDraft(ProviderAction.Fetch)) return;
+        var generation = _formGeneration;
+        var protocol = ProviderProtocols.Normalize(_draftProvider.Kind);
+        var baseUrl = (_draftProvider.BaseUrl ?? "").Trim();
+        _fetchedModels.Clear();
+        _testResult = null;
+        _fetchingModels = true;
+        try
+        {
+            var key = await ResolveRequestKeyAsync();
+            if (generation != _formGeneration) return;
+            if (key.Length == 0)
+            {
+                _providerError = "未找到已保存的 API Key，请重新填写后再获取模型。";
+                return;
+            }
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var models = await Ai.FetchModelsAsync(protocol, baseUrl, key, cts.Token);
+            if (generation != _formGeneration) return;
+            var list = models
+                .Where(m => !string.IsNullOrWhiteSpace(m))
+                .Select(m => m.Trim())
+                .Distinct(StringComparer.Ordinal)
+                .Take(200)
+                .ToList();
+            _fetchedModels.Clear();
+            _fetchedModels.AddRange(list);
+            if (_fetchedModels.Count == 0)
+                _providerError = "服务没有返回可用模型，请检查账户权限，或手动填写模型 ID。";
+        }
+        catch (OperationCanceledException)
+        {
+            if (generation == _formGeneration)
+                _providerError = "获取模型超时，请检查网络与 URL 后重试。";
+        }
+        catch (AiException ex)
+        {
+            if (generation == _formGeneration)
+                _providerError = ex.Message;
+        }
+        catch (Exception)
+        {
+            if (generation == _formGeneration)
+                _providerError = "获取模型失败，请检查 URL、API Key 与网络后重试。";
+        }
+        finally
+        {
+            if (generation == _formGeneration) _fetchingModels = false;
+        }
+    }
+
+    private async Task TestConnectionAsync()
+    {
+        if (_testing || _savingProvider) return;
+        _testResult = null;
+        if (!ValidateDraft(ProviderAction.Test)) return;
+        var generation = _formGeneration;
+        _testing = true;
+        try
+        {
+            var key = await ResolveRequestKeyAsync();
+            if (generation != _formGeneration) return;
+            if (key.Length == 0)
+            {
+                _providerError = "未找到已保存的 API Key，请重新填写后再测试。";
+                return;
+            }
+            var provider = _draftProvider.ToProvider();
+            var result = await Ai.TestConnectionAsync(provider, key);
+            if (generation != _formGeneration) return;
+            _testResult = result;
+        }
+        catch (OperationCanceledException)
+        {
+            if (generation == _formGeneration)
+                _testResult = new AiTestResult { Success = false, Message = "测试连接已取消，请重试。" };
+        }
+        catch (Exception)
+        {
+            if (generation == _formGeneration)
+                _testResult = new AiTestResult { Success = false, Message = "测试连接失败，请检查 URL、API Key 与网络后重试。" };
+        }
+        finally
+        {
+            if (generation == _formGeneration) _testing = false;
+        }
+    }
+
+    private async Task SaveProviderAsync()
+    {
+        if (_savingProvider) return;
+        _testResult = null;
+        if (!ValidateDraft(ProviderAction.Save)) return;
+        _savingProvider = true;
+        try
+        {
+            var provider = _draftProvider.ToProvider();
+            var typedKey = (_apiKeyInput ?? "").Trim();
+            var updateKey = IsNewProvider || typedKey.Length > 0 || _removingKey;
+            var removedKey = _removingKey && typedKey.Length == 0;
+            var (saved, secretOk) = await Store.UpsertProviderAsync(provider, typedKey, updateKey);
+            if (!saved) { _providerError = "保存失败，请重试。"; return; }
+            var name = provider.Name;
+            var hadStored = _editingHasStoredKey;
+            CloseProviderEditor();
+            await LoadKeyStatusesAsync();
+            if (updateKey && typedKey.Length > 0 && !secretOk)
+                Ui.Toast("模型已保存，但系统安全存储不可用：密钥仅在本次运行内有效");
+            else if (updateKey && typedKey.Length > 0)
+                Ui.Toast($"「{name}」已保存，API Key 已加密存储");
+            else if (updateKey && removedKey && hadStored)
+                Ui.Toast($"「{name}」已保存，已移除 API Key");
+            else
+                Ui.Toast($"「{name}」已保存");
+        }
+        catch (InvalidOperationException ex)
+        {
+            _providerError = ex.Message;
+        }
+        catch (Exception)
+        {
+            _providerError = "保存模型配置失败，请重试。";
+        }
+        finally
+        {
+            _savingProvider = false;
+        }
+    }
+
+    private async Task DeleteProviderAsync()
+    {
+        var p = _draftProvider;
+        _confirmDeleteProvider = false;
+        await Store.DeleteProviderAsync(p.Id);
+        CloseProviderEditor();
+        await LoadKeyStatusesAsync();
+        Ui.Toast($"已删除「{p.Name}」模型配置");
+    }
+
+    private async Task ClearAllConversationsAsync()
+    {
+        _confirmClearConversations = false;
+        await Store.ClearAllConversationsAsync();
+        Ui.Toast("全部对话已清空，知识库与模型配置保留");
+    }
+
+    private async Task ResetAllAsync()
+    {
+        _confirmReset = false;
+        CloseProviderEditor();
+        await Store.ResetAllAsync();
+        await LoadKeyStatusesAsync();
+        Ui.Toast("已重置为初始状态：内置示例知识库已恢复，AI 模型已清空");
+    }
+
+    private sealed class ProviderDraft
+    {
+        public string Id { get; set; } = Ids.New();
+        public string Name { get; set; } = "";
+        public string Icon { get; set; } = "🧩";
+        public string Color { get; set; } = AppPalette.ProviderColors[0];
+        public string Kind { get; set; } = ProviderProtocols.OpenAi;
+        public string BaseUrl { get; set; } = "";
+        public string Model { get; set; } = "";
+        public string Vendor { get; set; } = ProviderVendors.Auto;
+        public string ApiPreset { get; set; } = "";
+
+        public AiProvider ToProvider() => new()
+        {
+            Id = Id,
+            Name = (Name ?? "").Trim(),
+            Icon = string.IsNullOrWhiteSpace(Icon) ? "🧩" : Icon,
+            Color = Color,
+            Kind = ProviderProtocols.Normalize(Kind),
+            BaseUrl = (BaseUrl ?? "").Trim(),
+            Model = (Model ?? "").Trim(),
+            Vendor = ProviderVendors.Normalize(Vendor),
+            ApiPreset = (ApiPreset ?? "").Trim(),
+            Description = ProviderProtocols.DefaultDescription(Kind),
+            IsBuiltIn = false
+        };
+    }
+
+}

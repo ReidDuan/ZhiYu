@@ -1,0 +1,2 @@
+Mock OpenAI-compatible server listening on http://0.0.0.0:8787/v1
+Mock Claude endpoint: POST /v1/messages; Gemini endpoints: GET /v1beta/models, POST /v1beta/models/{model}:generateContent|:streamGenerateContent

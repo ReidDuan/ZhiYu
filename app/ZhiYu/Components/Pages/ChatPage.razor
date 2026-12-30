@@ -1,0 +1,1961 @@
+@using System.Text.Json
+@inject AppStore Store
+@inject ChatEngine Engine
+@inject ImageStore Images
+@inject UiService Ui
+@inject PlatformService Platform
+@inject IJSRuntime JS
+@implements IDisposable
+
+<div class="page chat-page">
+    @if (Active is null)
+    {
+        <div class="page-scroll">
+            <header class="page-head">
+                <div>
+                    <span class="eyebrow">ASK YOUR ISLANDS</span>
+                    <h1>对话</h1>
+                </div>
+                <div class="head-actions">
+                    <button class="icon-btn solid" aria-label="新建对话" @onclick="OpenNewChatSetupAsync">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    </button>
+                </div>
+            </header>
+
+            @if (Store.State.Providers.Count == 0)
+            {
+                <div class="no-provider-banner chat-no-provider-banner" role="status">
+                    <span class="no-provider-icon" aria-hidden="true">🧩</span>
+                    <div class="no-provider-copy">
+                        <strong>还没有 AI 模型</strong>
+                        <span>知屿只使用你自己添加的 AI 模型。添加模型并填写 API Key 后即可开始对话。</span>
+                    </div>
+                    <button class="btn btn-primary btn-sm" @onclick="AddProviderAsync">添加模型</button>
+                </div>
+            }
+
+            <section id="teachers-section" class="home-section teachers-section" aria-labelledby="teachers-title">
+                <div class="section-head">
+                    <div>
+                        <h2 id="teachers-title">我的老师</h2>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm teacher-new-btn" id="teacher-new-btn" aria-label="新建老师" @onclick="() => OpenTeacherEditor(null)">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h12"/></svg>
+                        <span>新建老师</span>
+                    </button>
+                </div>
+                @if (Store.State.Teachers.Count > 0)
+                {
+                    <div class="teacher-scroll">
+                        @foreach (var teacher in Store.State.Teachers)
+                        {
+                            var books = TeacherBooks(teacher);
+                            <article class="teacher-card" id="teacher-card-@teacher.Id">
+                                <div class="teacher-card-head">
+                                    <span class="teacher-avatar" style="background:@AppPalette.SoftColor(teacher.Color); color:@teacher.Color" aria-hidden="true">@teacher.Icon</span>
+                                    <span class="teacher-card-title">
+                                        <strong>@teacher.Name</strong>
+                                        <small>@(string.IsNullOrWhiteSpace(teacher.Description) ? $"{books.Count} 本书" : teacher.Description)</small>
+                                    </span>
+                                </div>
+                                @if (books.Count == 0)
+                                {
+                                    <p class="teacher-card-empty">书单为空，先编辑老师</p>
+                                }
+                                else
+                                {
+                                    <div class="teacher-book-chips">
+                                        @foreach (var kb in books.Take(2))
+                                        {
+                                            <span class="teacher-book-chip" title="@kb.Name">@kb.Icon @kb.Name</span>
+                                        }
+                                        @if (books.Count > 2)
+                                        {
+                                            <span class="teacher-book-chip more">等 @books.Count 本</span>
+                                        }
+                                    </div>
+                                }
+                                <div class="teacher-card-actions">
+                                    <button type="button" class="btn btn-primary btn-sm teacher-start-btn" disabled="@(books.Count == 0)" aria-label="用 @teacher.Name 开始新对话" @onclick="() => OpenNewChatSetupForTeacherAsync(teacher.Id)">开始新对话</button>
+                                    <button type="button" class="btn btn-secondary btn-sm teacher-edit-btn" aria-label="编辑老师 @teacher.Name" @onclick="() => OpenTeacherEditor(teacher.Id)">编辑</button>
+                                </div>
+                            </article>
+                        }
+                    </div>
+                }
+            </section>
+
+            @if (Conversations.Count == 0)
+            {
+                <div class="empty-state compact chat-list-empty">
+                    <div class="empty-art small">✦</div>
+                    <h3>还没有对话记录</h3>
+                    <p>你的每一次提问、回答和引用都会保存在这里，<br />下次打开还能接着聊。</p>
+                    <button class="btn btn-secondary" @onclick="OpenNewChatSetupAsync">开始第一个对话</button>
+                </div>
+            }
+            else
+            {
+                <div class="section-head list-head">
+                    <div>
+                        <h2>全部对话</h2>
+                        <p>共 @Conversations.Count 个对话 · 按最近更新排序</p>
+                    </div>
+                </div>
+                <div class="conversation-list">
+                    @foreach (var conv in Conversations)
+                    {
+                        var provider = Store.FindProvider(conv.ProviderId);
+                        var teacher = Store.FindTeacher(conv.TeacherId);
+                        <article class="conv-card">
+                            <button class="conv-main" @onclick="() => OpenConversationAsync(conv.Id)" aria-label="打开对话 @conv.Title">
+                                <span class="conv-icon" style="background:@AppPalette.SoftColor(provider.Color); color:@provider.Color">@provider.Icon</span>
+                                <span class="conv-body">
+                                    <span class="conv-top">
+                                        <strong>@conv.Title</strong>
+                                        <small>@UiFormat.RelativeTime(conv.UpdatedAt)</small>
+                                    </span>
+                                    <span class="conv-snippet">@ConversationSnippet(conv)</span>
+                                    <span class="conv-meta">
+                                        <span class="pill mini">@provider.Icon @provider.Name</span>
+                                        @if (teacher is not null)
+                                        {
+                                            <span class="pill mini teacher-pill">🎓 @teacher.Name</span>
+                                            <span class="conv-ref">书单 @conv.KnowledgeBaseIds.Count 本</span>
+                                        }
+                                        else
+                                        {
+                                            @if (conv.KnowledgeBaseIds.Count > 0)
+                                            {
+                                                <span class="conv-ref">引用 @conv.KnowledgeBaseIds.Count 个知识库</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="conv-ref muted">未引用知识库</span>
+                                            }
+                                        }
+                                        <span class="conv-msg-count">@conv.Messages.Count 条</span>
+                                    </span>
+                                </span>
+                            </button>
+                            <button class="conv-more" aria-label="对话操作" @onclick="() => OpenChatMenu(conv.Id)">
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+                            </button>
+                        </article>
+                    }
+                </div>
+                <footer class="page-foot">对话、引用与来源仅保存在这台设备上</footer>
+            }
+        </div>
+    }
+    else
+    {
+        var conv = Active;
+        var provider = Store.FindProvider(conv.ProviderId);
+        var activeTeacher = Store.FindTeacher(conv.TeacherId);
+        var providerUsable = ProviderUsable(conv, provider);
+        var keyReady = ProviderKeyReady(provider);
+        var inputEnabled = providerUsable && keyReady;
+        var canSend = inputEnabled && !_sending && !_imageLoading && (!string.IsNullOrWhiteSpace(_draft) || _pendingImages.Count > 0);
+        <header class="chat-topbar">
+            <button class="icon-btn ghost" aria-label="返回对话列表" disabled="@_sending" @onclick="BackToListAsync">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+            </button>
+            <div class="chat-topbar-title">
+                <strong>@conv.Title</strong>
+                <small>@conv.Messages.Count 条消息@(conv.Messages.Count > 0 ? $" · {UiFormat.RelativeTime(conv.UpdatedAt)}" : "")</small>
+            </div>
+            <button class="icon-btn ghost" aria-label="对话操作" disabled="@_sending" @onclick="() => OpenChatMenu(conv.Id)">
+                <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+            </button>
+        </header>
+
+        <div class="chat-context-bar">
+            @if (activeTeacher is not null)
+            {
+                <button type="button" class="ctx-chip teacher-ctx" id="chat-teacher-chip" disabled="@_sending" @onclick="() => OpenTeacherEditor(activeTeacher.Id)" aria-label="编辑老师 @activeTeacher.Name">
+                    <span class="ctx-icon" style="background:@AppPalette.SoftColor(activeTeacher.Color); color:@activeTeacher.Color">@activeTeacher.Icon</span>
+                    <span class="ctx-text">
+                        <small>当前老师</small>
+                        <strong>@activeTeacher.Name</strong>
+                    </span>
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>
+                </button>
+            }
+            <button type="button" class="ctx-chip" id="chat-ai-chip" disabled="@_sending" @onclick="OpenExistingChatSetup" aria-label="更换 AI 模型">
+                <span class="ctx-icon" style="background:@AppPalette.SoftColor(provider.Color); color:@provider.Color">@provider.Icon</span>
+                <span class="ctx-text">
+                    <small>当前 AI</small>
+                    <strong>@provider.Name</strong>
+                </span>
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>
+            </button>
+            @if (activeTeacher is null)
+            {
+                <button type="button" class="ctx-chip @(conv.KnowledgeBaseIds.Count == 0 ? "warn" : "")" disabled="@_sending" @onclick="OpenExistingChatSetup" aria-label="选择引用的知识库">
+                    <span class="ctx-icon neutral">
+                        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.2c2.7-.7 5.4-.5 8 .9 2.6-1.4 5.3-1.6 8-.9v12c-2.7-.7-5.4-.5-8 .9-2.6-1.4-5.3-1.6-8-.9z"/><path d="M12 7.1v12"/></svg>
+                    </span>
+                    <span class="ctx-text">
+                        <small>知识库引用</small>
+                        <strong>@(conv.KnowledgeBaseIds.Count == 0 ? "未引用" : $"{conv.KnowledgeBaseIds.Count} 个")</strong>
+                    </span>
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>
+                </button>
+            }
+        </div>
+        @if (conv.KnowledgeBaseIds.Count > 0)
+        {
+            <div class="ref-strip" aria-label="@(activeTeacher is not null ? "本对话创建时的书单" : "当前引用的知识库")">
+                @foreach (var kb in ReferencedKbs(conv).Take(4))
+                {
+                    <span class="ref-chip" style="--kb-color:@kb.Color; --kb-soft:@AppPalette.SoftColor(kb.Color)">@kb.Icon @kb.Name</span>
+                }
+                @if (conv.KnowledgeBaseIds.Count > 4)
+                {
+                    <span class="ref-chip more">+@(conv.KnowledgeBaseIds.Count - 4)</span>
+                }
+            </div>
+        }
+        @if (activeTeacher is not null && SnapshotChanged(conv, activeTeacher))
+        {
+            <div class="snapshot-hint" role="status">本对话使用创建时的书单；老师的新书单在新对话生效</div>
+        }
+        @if (!providerUsable)
+        {
+            <div class="provider-required-banner" role="alert">
+                <span class="provider-required-icon" aria-hidden="true">🧩</span>
+                <div class="provider-required-copy">
+                    <strong>原 AI 模型已删除或不可用</strong>
+                    <span>@(Store.State.Providers.Count == 0 ? "请先添加你自己的 AI 模型，再继续这段对话。" : "请重新选择一个可用的 AI 模型，再继续这段对话。")</span>
+                </div>
+                <button class="btn btn-primary btn-sm" disabled="@_sending" @onclick="FixActiveProviderAsync">
+                    @(Store.State.Providers.Count == 0 ? "添加模型" : "选择模型")
+                </button>
+            </div>
+        }
+        else if (!keyReady)
+        {
+            <div class="key-banner" role="alert">
+                <span class="key-banner-icon">🔑</span>
+                <div class="key-banner-copy">
+                    <strong>@provider.Name 尚未配置 API Key</strong>
+                    <span>点击右侧「去配置」填写密钥，配置后即可开始对话。</span>
+                </div>
+                <button class="btn btn-primary btn-sm" disabled="@_sending" @onclick="() => OnConfigureProvider.InvokeAsync(provider.Id)">去配置</button>
+            </div>
+        }
+
+        <div class="chat-scroll" id="chat-scroll">
+            @if (conv.Messages.Count == 0 && !_sending)
+            {
+                var suggestions = Suggestions(conv);
+                <div class="chat-welcome">
+                    <div class="chat-welcome-mark"><BrandMark Size="54" /></div>
+                    @if (activeTeacher is not null)
+                    {
+                        <h2>「@activeTeacher.Name」老师准备好了</h2>
+                        <p>@TeacherWelcomeCopy(conv)</p>
+                        @if (ReferencedKbs(conv).Count == 0)
+                        {
+                            <div class="welcome-note teacher-welcome-note" role="status">
+                                <span>本对话创建时的书单为空，暂时无法检索原文。</span>
+                                <button type="button" class="btn btn-secondary btn-sm" @onclick="() => OpenTeacherEditor(activeTeacher.Id)">编辑老师</button>
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <h2>@(conv.KnowledgeBaseIds.Count == 0 ? "今天想聊点什么？" : "从这些知识里，开始提问吧")</h2>
+                        <p>@WelcomeCopy(provider, providerUsable, keyReady)</p>
+                    }
+                    @if (suggestions.Count > 0)
+                    {
+                        <div class="suggestion-list">
+                            <span class="suggestion-label">可以这样问</span>
+                            @foreach (var s in suggestions)
+                            {
+                                <button class="suggestion" type="button" disabled="@(_sending || !inputEnabled)" @onclick="() => SendSuggestionAsync(s)">
+                                    <span>@s</span>
+                                    <span class="suggestion-arrow">↗</span>
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="message-list">
+                    @for (var mi = 0; mi < conv.Messages.Count; mi++)
+                    {
+                        var m = conv.Messages[mi];
+                        var msgProvider = Store.FindProvider(string.IsNullOrWhiteSpace(m.ProviderId) ? conv.ProviderId : m.ProviderId);
+                        if (m.Role == "user")
+                        {
+                            var userImages = (m.Images ?? []).Where(img => img is not null).Take(3).ToList();
+                            var userHasText = !string.IsNullOrWhiteSpace(m.Content);
+                            <div class="msg msg-user">
+                                @if (userImages.Count > 0)
+                                {
+                                    <div class="bubble bubble-user has-images @(userHasText ? "" : "image-only")">
+                                        <div class="msg-images count-@userImages.Count">
+                                            @foreach (var img in userImages)
+                                            {
+                                                var imageUrl = img.DataUrl;
+                                                if (!string.IsNullOrEmpty(imageUrl))
+                                                {
+                                                    <button type="button" class="msg-image-btn" @onclick="() => OpenImagePreview(imageUrl)" aria-label="查看大图">
+                                                        <img src="@imageUrl" alt="用户发送的图片" loading="lazy" />
+                                                    </button>
+                                                }
+                                                else
+                                                {
+                                                    <span class="msg-image-missing">图片无法显示</span>
+                                                }
+                                            }
+                                        </div>
+                                        @if (userHasText)
+                                        {
+                                            <div class="msg-text">@m.Content</div>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="bubble bubble-user">@m.Content</div>
+                                }
+                                <div class="msg-time">@m.CreatedAt.ToLocalTime().ToString("HH:mm")</div>
+                            </div>
+                        }
+                        else
+                        {
+                            var webSources = VisibleWebSources(m);
+                            <div class="msg msg-assistant @(m.IsError ? "has-error" : "")">
+                                <div class="assistant-head">
+                                    <span class="assistant-avatar" style="background:@AppPalette.SoftColor(msgProvider.Color); color:@msgProvider.Color">@msgProvider.Icon</span>
+                                    <span class="assistant-name">@msgProvider.Name</span>
+                                    @if (!string.IsNullOrWhiteSpace(m.ModelName) && m.ModelName != msgProvider.Name)
+                                    {
+                                        <small class="assistant-model">@m.ModelName</small>
+                                    }
+                                    @if (m.IsError)
+                                    {
+                                        <span class="error-tag">生成失败</span>
+                                    }
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(m.Reasoning))
+                                {
+                                    <details class="thinking" data-message-id="@m.Id">
+                                        <summary class="thinking-summary">
+                                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1.2 1.5 1.3 2.5h5.4c.1-1 .6-1.8 1.3-2.5A6 6 0 0 0 12 3z"/></svg>
+                                            <span>深度思考过程</span>
+                                            <em class="thinking-toggle">
+                                                <span class="toggle-closed">点击展开</span>
+                                                <span class="toggle-open">点击收起</span>
+                                            </em>
+                                            <span class="thinking-chevron" aria-hidden="true">
+                                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l5 5 5-5"/></svg>
+                                            </span>
+                                        </summary>
+                                        <div class="thinking-content">@m.Reasoning</div>
+                                    </details>
+                                }
+                                <div class="bubble bubble-ai @(m.IsError ? "bubble-error" : "")">
+                                    @if (m.IsError)
+                                    {
+                                        <div class="error-title">
+                                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.2v5.8M12 16.6h.01"/></svg>
+                                            回答没有生成
+                                        </div>
+                                    }
+                                    <div class="markdown-body">
+                                        @((MarkupString)MarkdownRenderer.ToHtml(m.Content))
+                                    </div>
+                                </div>
+                                @if (m.Citations.Count > 0)
+                                {
+                                    <details class="citations" data-message-id="@m.Id" @key="m.Id">
+                                        <summary class="citations-title">
+                                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/></svg>
+                                            <span>参考来源 · @m.Citations.Count</span>
+                                            <em class="citations-toggle">
+                                                <span class="toggle-closed">点击展开</span>
+                                                <span class="toggle-open">点击收起</span>
+                                            </em>
+                                            <span class="citations-chevron" aria-hidden="true">
+                                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l5 5 5-5"/></svg>
+                                            </span>
+                                        </summary>
+                                        @for (var ci = 0; ci < m.Citations.Count; ci++)
+                                        {
+                                            var c = m.Citations[ci];
+                                            var exists = Store.FindEntry(c.KnowledgeBaseId, c.EntryId) is not null;
+                                            <button class="citation-card" disabled="@(!exists)" @onclick="() => OpenCitationAsync(c)">
+                                                <span class="citation-no">@(ci + 1)</span>
+                                                <span class="citation-body">
+                                                    <span class="citation-title">@c.EntryTitle <em>· @c.KnowledgeBaseName</em></span>
+                                                    <span class="citation-snippet">@c.Snippet</span>
+                                                </span>
+                                                <span class="chev">›</span>
+                                            </button>
+                                        }
+                                    </details>
+                                }
+                                @if (webSources.Count > 0)
+                                {
+                                    <details class="web-sources" data-message-id="@m.Id">
+                                        <summary class="web-sources-title">
+                                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>
+                                            <span>联网来源 · @webSources.Count</span>
+                                            <em class="web-sources-toggle">
+                                                <span class="toggle-closed">点击展开</span>
+                                                <span class="toggle-open">点击收起</span>
+                                            </em>
+                                            <span class="web-sources-chevron" aria-hidden="true">
+                                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l5 5 5-5"/></svg>
+                                            </span>
+                                        </summary>
+                                        <div class="web-sources-list">
+                                            @foreach (var source in webSources)
+                                            {
+                                                var sourceUrl = WebSourceHttpUrl(source);
+                                                var sourceTitle = WebSourceTitle(source);
+                                                var sourceSite = WebSourceSite(source);
+                                                var sourceSnippet = (source.Snippet ?? "").Trim();
+                                                if (sourceUrl.Length > 0)
+                                                {
+                                                    <a class="web-source-card is-link" href="@sourceUrl" target="_blank" rel="noopener noreferrer">
+                                                        <span class="web-source-title">@sourceTitle</span>
+                                                        @if (sourceSite.Length > 0)
+                                                        {
+                                                            <span class="web-source-meta">@sourceSite</span>
+                                                        }
+                                                        @if (sourceSnippet.Length > 0)
+                                                        {
+                                                            <span class="web-source-snippet">@sourceSnippet</span>
+                                                        }
+                                                    </a>
+                                                }
+                                                else
+                                                {
+                                                    <div class="web-source-card">
+                                                        <span class="web-source-title">@sourceTitle</span>
+                                                        @if (sourceSite.Length > 0)
+                                                        {
+                                                            <span class="web-source-meta">@sourceSite</span>
+                                                        }
+                                                        @if (sourceSnippet.Length > 0)
+                                                        {
+                                                            <span class="web-source-snippet">@sourceSnippet</span>
+                                                        }
+                                                    </div>
+                                                }
+                                            }
+                                        </div>
+                                    </details>
+                                }
+                                <div class="msg-actions">
+                                    @if (!m.IsError)
+                                    {
+                                        <button class="msg-action-btn" @onclick="() => CopyMessageAsync(m)">
+                                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/></svg>
+                                            复制回答
+                                        </button>
+                                    }
+                                    @if (m.IsError && mi == conv.Messages.Count - 1)
+                                    {
+                                        <button class="msg-action-btn retry" @onclick="RetryAsync">
+                                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-4M4 4v4h4M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4"/></svg>
+                                            重新尝试
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    }
+                    @if (_sending && _showStreamingBubble)
+                    {
+                        var streamProvider = Store.FindProvider(_streamProviderId ?? conv.ProviderId);
+                        <div class="msg msg-assistant streaming-msg">
+                            <div class="assistant-head">
+                                <span class="assistant-avatar" style="background:@AppPalette.SoftColor(streamProvider.Color); color:@streamProvider.Color">@streamProvider.Icon</span>
+                                <span class="assistant-name">@streamProvider.Name</span>
+                                <small class="assistant-model">@ProviderModelName(streamProvider)</small>
+                            </div>
+                            <div class="bubble bubble-ai">
+                                @if (!string.IsNullOrWhiteSpace(_streamReasoning))
+                                {
+                                    <details class="thinking thinking-streaming" open>
+                                        <summary class="thinking-summary">
+                                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1.2 1.5 1.3 2.5h5.4c.1-1 .6-1.8 1.3-2.5A6 6 0 0 0 12 3z"/></svg>
+                                            <span>深度思考中…</span>
+                                            <em class="thinking-toggle">
+                                                <span class="toggle-closed">点击展开</span>
+                                                <span class="toggle-open">点击收起</span>
+                                            </em>
+                                            <span class="thinking-chevron" aria-hidden="true">
+                                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l5 5 5-5"/></svg>
+                                            </span>
+                                        </summary>
+                                        <div class="thinking-content">@_streamReasoning</div>
+                                    </details>
+                                }
+                                @if (string.IsNullOrEmpty(_streamText))
+                                {
+                                    <div class="typing">
+                                        <span></span><span></span><span></span>
+                                        <em>正在思考…</em>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="markdown-body">
+                                        @((MarkupString)MarkdownRenderer.ToHtml(_streamText))
+                                    </div>
+                                    <span class="stream-tail" aria-hidden="true"></span>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            <div class="chat-bottom-space"></div>
+        </div>
+
+        <div class="composer-wrap">
+            @if (ProviderVendors.SupportsDeepSeekOptions(provider))
+            {
+                <div class="chat-capabilities">
+                    <div class="capability-chips" role="group" aria-label="DeepSeek 对话能力">
+                        <button type="button" id="chat-thinking-toggle" class="capability-chip @(conv.DeepThinkingEnabled ? "active" : "")" aria-pressed="@(conv.DeepThinkingEnabled ? "true" : "false")" aria-label="深度思考" disabled="@_sending" @onclick="ToggleDeepThinkingAsync">
+                            <span class="capability-mark" aria-hidden="true"></span>
+                            <span>深度思考</span>
+                        </button>
+                        <button type="button" id="chat-search-toggle" class="capability-chip @(conv.WebSearchEnabled ? "active" : "")" aria-pressed="@(conv.WebSearchEnabled ? "true" : "false")" aria-label="智能搜索" disabled="@_sending" @onclick="ToggleWebSearchAsync">
+                            <span class="capability-mark" aria-hidden="true"></span>
+                            <span>智能搜索</span>
+                        </button>
+                    </div>
+                    <p class="capability-hint">深度思考由模型输出思考过程；智能搜索开启后会声明 DeepSeek 联网工具，由模型自行判断是否搜索，检索由 DeepSeek 服务端完成并返回公网来源，可能产生额外 Token 费用与耗时。本地书仍由知屿检索。</p>
+                </div>
+            }
+            @if (_pendingImages.Count > 0 || _imageLoading)
+            {
+                <div class="composer-pending" aria-label="待发送图片">
+                    <div class="pending-thumbs">
+                        @for (var pi = 0; pi < _pendingImages.Count; pi++)
+                        {
+                            var pending = _pendingImages[pi];
+                            var pendingIndex = pi;
+                            <div class="pending-thumb">
+                                <button type="button" class="pending-preview" @onclick="() => OpenImagePreview(pending.DataUrl)" aria-label="预览待发送图片">
+                                    <img src="@pending.DataUrl" alt="待发送图片 @(pendingIndex + 1)" />
+                                </button>
+                                <button type="button" class="pending-remove" disabled="@_sending" @onclick="() => RemovePendingImage(pendingIndex)" aria-label="移除待发送图片">
+                                    <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                                </button>
+                            </div>
+                        }
+                        @if (_imageLoading)
+                        {
+                            <div class="pending-thumb pending-loading" aria-label="正在处理图片">
+                                <span class="spinner"></span>
+                            </div>
+                        }
+                    </div>
+                    <div class="pending-note">
+                        <span>将发送给 @provider.Name · 请使用支持图片理解的模型</span>
+                    </div>
+                </div>
+            }
+            <div class="composer @(_sending ? "sending" : "") @(!inputEnabled ? "is-disabled" : "")">
+                <div class="composer-attach-wrap @((_sending || _imageLoading || !inputEnabled) ? "is-disabled" : "")">
+                    <button type="button" class="composer-attach" tabindex="-1" aria-hidden="true" disabled="@(_sending || _imageLoading || !inputEnabled)">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4.5 16.5l4.7-4.2 3.6 3.1 2.4-2.1 4.3 4"/></svg>
+                    </button>
+                    <InputFile id="chat-image-input" class="composer-file" OnChange="OnImagesSelectedAsync" accept="image/jpeg,image/png,image/webp,image/gif" multiple disabled="@(_sending || _imageLoading || !inputEnabled)" aria-label="插入图片" />
+                </div>
+                <textarea id="chat-input" class="composer-input" rows="1" maxlength="4000" disabled="@(_sending || !inputEnabled)" placeholder="@(!providerUsable ? "请先选择可用的 AI 模型…" : !keyReady ? "请先配置 API Key…" : "输入你的问题…")" @bind="_draft" @bind:event="oninput" aria-label="输入问题"></textarea>
+                @if (_sending)
+                {
+                    <button class="send-btn stop" aria-label="停止生成" @onclick="StopGenerating">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg>
+                    </button>
+                }
+                else
+                {
+                    <button class="send-btn" aria-label="发送" disabled="@(!canSend)" @onclick="SendAsync">
+                        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+                    </button>
+                }
+            </div>
+            <div class="composer-note">
+                @(inputEnabled
+                    ? $"图片将发送给 {provider.Name}（请使用支持图片理解的模型）· AI 可能出错，重要内容请核对原文"
+                    : "配置好 AI 模型与 API Key 后即可开始对话")
+            </div>
+        </div>
+    }
+</div>
+
+@if (!string.IsNullOrEmpty(_previewImageUrl))
+{
+    <div class="image-preview-overlay" role="dialog" aria-modal="true" aria-label="图片预览，点击任意位置关闭" @onclick="CloseImagePreview">
+        <img src="@_previewImageUrl" alt="图片预览" />
+        <span class="image-preview-hint">点击任意位置关闭</span>
+    </div>
+}
+
+@if (_showSetup)
+{
+    var setupTeacher = SetupTeacher;
+    var setupConv = _setupEditing ? Active : null;
+    var setupEditingTeacher = _setupEditing && setupTeacher is not null && setupConv is not null;
+    var setupBooks = setupTeacher is null
+        ? new List<KnowledgeBase>()
+        : (setupEditingTeacher ? SnapshotBooks(setupConv!) : TeacherBooks(setupTeacher));
+    var setupTeacherEmpty = setupTeacher is not null && setupBooks.Count == 0;
+    var setupBlocked = !_setupEditing && setupTeacherEmpty;
+    var aiStep = _setupEditing ? 1 : 2;
+    var bookStep = _setupEditing ? 2 : 3;
+    var effectiveTeacherId = EffectiveSetupTeacherId;
+    <BottomSheet Title="@(_setupEditing ? "对话设置" : "新建对话")" Subtitle="@SetupSubtitle(setupTeacher)" OnClose="CloseSetup" DismissOnBackdrop="false" Tall="true">
+    <ChildContent>
+        @if (!_setupEditing)
+        {
+            <section class="setup-section">
+                <div class="setup-head">
+                    <span class="step-no">1</span>
+                    <div>
+                        <h3>选择老师</h3>
+                        <p>老师会带着自己的书单和教学方式来讲解</p>
+                    </div>
+                </div>
+                <div class="teacher-options" role="radiogroup" aria-label="选择老师">
+                    <button type="button" class="teacher-option @(effectiveTeacherId.Length == 0 ? "selected" : "")" id="setup-teacher-none" role="radio" aria-checked="@(effectiveTeacherId.Length == 0 ? "true" : "false")" @onclick="SelectSetupTeacherNone">
+                        <span class="teacher-option-icon" style="background:var(--surface-2); color:var(--text-2)" aria-hidden="true">💬</span>
+                        <span class="teacher-option-body">
+                            <strong>通用对话</strong>
+                            <small>不绑定老师，自由勾选知识库</small>
+                        </span>
+                        <span class="radio-dot @(effectiveTeacherId.Length == 0 ? "selected" : "")">
+                            @if (effectiveTeacherId.Length == 0)
+                            {
+                                <span></span>
+                            }
+                        </span>
+                    </button>
+                    @foreach (var t in Store.State.Teachers)
+                    {
+                        var tBooks = TeacherBooks(t);
+                        var tSelected = effectiveTeacherId == t.Id;
+                        var tEmpty = tBooks.Count == 0;
+                        <button type="button" class="teacher-option @(tSelected ? "selected" : "")" id="setup-teacher-@t.Id" role="radio" aria-checked="@(tSelected ? "true" : "false")" disabled="@tEmpty" aria-disabled="@(tEmpty ? "true" : "false")" @onclick="() => SelectSetupTeacher(t.Id)">
+                            <span class="teacher-option-icon" style="background:@AppPalette.SoftColor(t.Color); color:@t.Color" aria-hidden="true">@t.Icon</span>
+                            <span class="teacher-option-body">
+                                <strong>@t.Name</strong>
+                                <small class="@(tEmpty ? "warn" : "")">@(tEmpty ? "书单为空，先去编辑" : $"书单 {tBooks.Count} 本")</small>
+                            </span>
+                            <span class="radio-dot @(tSelected ? "selected" : "")">
+                                @if (tSelected)
+                                {
+                                    <span></span>
+                                }
+                            </span>
+                        </button>
+                    }
+                </div>
+            </section>
+
+            <div class="setup-divider"></div>
+        }
+
+        <section class="setup-section">
+            <div class="setup-head">
+                <span class="step-no">@aiStep</span>
+                <div>
+                    <h3>选择 AI</h3>
+                    <p>@(setupTeacher is not null ? "老师负责讲法，AI 模型负责生成回答" : "不同模型有不同的知识面与表达风格")</p>
+                </div>
+            </div>
+            @if (Store.State.Providers.Count == 0)
+            {
+                <div class="setup-empty setup-no-provider">
+                    <span>🧩</span>
+                    <p>还没有 AI 模型，添加你自己的模型后即可开始对话。</p>
+                    <button type="button" class="btn btn-primary btn-sm" @onclick="AddProviderAsync">去添加模型</button>
+                </div>
+            }
+            else
+            {
+                <div class="provider-options" role="radiogroup" aria-label="选择 AI">
+                    @foreach (var p in Store.State.Providers)
+                    {
+                        var hasKey = ProviderKeyReady(p);
+                        var modelLabel = string.IsNullOrWhiteSpace(p.Model) ? "尚未填写模型名" : p.Model;
+                        var providerSubtitle = string.IsNullOrWhiteSpace(p.Description) ? modelLabel : $"{modelLabel} · {p.Description}";
+                        <button type="button" class="provider-option @(_setupProviderId == p.Id ? "selected" : "")" role="radio" aria-checked="@(_setupProviderId == p.Id ? "true" : "false")" @onclick="() => _setupProviderId = p.Id">
+                            <span class="po-icon" style="background:@AppPalette.SoftColor(p.Color); color:@p.Color">@p.Icon</span>
+                            <span class="po-body">
+                                <span class="po-name">
+                                    <strong>@p.Name</strong>
+                                    @if (!hasKey)
+                                    {
+                                        <span class="pill mini warn">待配置 Key</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="pill mini green">已配置</span>
+                                    }
+                                </span>
+                                <small>@providerSubtitle</small>
+                            </span>
+                            <span class="radio-dot @(_setupProviderId == p.Id ? "selected" : "")">
+                                @if (_setupProviderId == p.Id)
+                                {
+                                    <span></span>
+                                }
+                            </span>
+                        </button>
+                    }
+                </div>
+                @if (SetupProvider is not null && !ProviderKeyReady(SetupProvider))
+                {
+                    <div class="setup-key-hint">
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 10a4.5 4.5 0 1 1-3.8 2.9L4 19v2h3v-2h2v-2h2l1.2-1.2A4.5 4.5 0 0 1 14 10z"/><circle cx="16.5" cy="8" r="1"/></svg>
+                        <span>「@SetupProvider.Name」还没有配置 API Key，配置后才能开始发送消息。点这里<button type="button" class="inline-link" @onclick="() => OnConfigureProvider.InvokeAsync(SetupProvider.Id)">去配置</button>。</span>
+                    </div>
+                }
+            }
+        </section>
+
+        <div class="setup-divider"></div>
+
+        <section class="setup-section">
+            <div class="setup-head">
+                <span class="step-no">@bookStep</span>
+                <div>
+                    @if (setupTeacher is not null)
+                    {
+                        <h3>@(setupEditingTeacher ? "本对话创建时的书单" : "书单")</h3>
+                        <p>@(setupEditingTeacher ? $"老师：{setupTeacher.Name} · 只读，切换 AI 不会改变书单快照" : "老师当前书单，开始对话时会固定为这份快照")</p>
+                    }
+                    else
+                    {
+                        <h3>引用知识库</h3>
+                        <p>可多选，也可以不选</p>
+                    }
+                </div>
+            </div>
+            @if (setupTeacher is not null)
+            {
+                <div class="setup-note">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 4v5c0 4.2-2.9 7.4-7 9-4.1-1.6-7-4.8-7-9V7z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg>
+                    <span>@(setupEditingTeacher ? "本对话使用创建时的书单；老师的新书单在新对话生效" : "老师书单已固定；修改老师书单只影响以后新建的对话")</span>
+                </div>
+                @if (setupBooks.Count == 0)
+                {
+                    <div class="setup-empty">
+                        <span aria-hidden="true">📚</span>
+                        <p>@(setupEditingTeacher ? "本对话创建时的书单为空，暂时无法检索原文。" : "这位老师的书单为空，请先编辑老师补充书籍。")</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="book-list-readonly" aria-label="@(setupEditingTeacher ? "本对话创建时的书单" : "老师当前书单")">
+                        @foreach (var kb in setupBooks)
+                        {
+                            <div class="book-row-readonly">
+                                <span class="kb-option-icon" style="background:@AppPalette.SoftColor(kb.Color); color:@kb.Color" aria-hidden="true">@kb.Icon</span>
+                                <span class="book-row-body">
+                                    <strong>@kb.Name</strong>
+                                    <small>@kb.Entries.Count 条笔记</small>
+                                </span>
+                                <span class="book-row-tag">@(setupEditingTeacher ? "创建时" : "已固定")</span>
+                            </div>
+                        }
+                    </div>
+                }
+                @if (setupBlocked)
+                {
+                    <div class="inline-message error" role="alert">这位老师的书单为空，请先编辑老师补充书籍。</div>
+                }
+            }
+            else
+            {
+                <div class="setup-kb-tools">
+                    <span class="setup-kb-count">已选 <strong>@_setupKbIds.Count</strong> 个</span>
+                    <div>
+                        <button type="button" class="link-btn" @onclick="SelectAllSetupKbs">全选</button>
+                        <span class="tool-sep">·</span>
+                        <button type="button" class="link-btn" @onclick="() => _setupKbIds.Clear()">清空</button>
+                    </div>
+                </div>
+                @if (Store.State.KnowledgeBases.Count == 0)
+                {
+                    <div class="setup-empty">
+                        <span>🏝️</span>
+                        <p>还没有知识库。创建对话前，可以先到「知识库」建一座自己的知识岛。</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="kb-options">
+                        @foreach (var kb in Store.State.KnowledgeBases)
+                        {
+                            var selected = _setupKbIds.Contains(kb.Id);
+                            <button type="button" class="kb-option @(selected ? "selected" : "")" id="setup-kb-@kb.Id" role="checkbox" aria-checked="@(selected ? "true" : "false")" @onclick="() => ToggleSetupKb(kb.Id)">
+                                <span class="kb-option-icon" style="background:@AppPalette.SoftColor(kb.Color); color:@kb.Color">@kb.Icon</span>
+                                <span class="kb-option-body">
+                                    <strong>@kb.Name</strong>
+                                    <small>@kb.Entries.Count 条笔记@(kb.Entries.Count == 0 ? " · 暂无内容" : "")@(!string.IsNullOrWhiteSpace(kb.Description) ? $" · {AppPalette.Truncate(kb.Description, 20)}" : "")</small>
+                                </span>
+                                <span class="check-box @(selected ? "checked" : "")">
+                                    @if (selected)
+                                    {
+                                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 12.5l4.2 4L18.5 7.5"/></svg>
+                                    }
+                                </span>
+                            </button>
+                        }
+                    </div>
+                }
+            }
+        </section>
+        @if (!string.IsNullOrEmpty(_setupError))
+        {
+            <div class="inline-message error" role="alert">@_setupError</div>
+        }
+    </ChildContent>
+        <FooterContent>
+            <button type="button" class="btn btn-secondary" disabled="@_setupSaving" @onclick="CloseSetup">取消</button>
+            <button type="button" class="btn btn-primary" aria-label="@(_setupEditing ? "保存设置" : "开始对话")" disabled="@(_setupSaving || _setupProviderId.Length == 0 || setupBlocked)" @onclick="SaveSetupAsync">
+                @(_setupSaving ? "请稍候…" : _setupEditing ? "保存设置" : "开始对话")
+            </button>
+        </FooterContent>
+    </BottomSheet>
+}
+
+@if (_showChatMenu && MenuConversation is not null)
+{
+    <BottomSheet Title="对话操作" Subtitle="@AppPalette.Truncate(MenuConversation.Title, 26)" OnClose="CloseChatMenu">
+    <ChildContent>
+        <div class="action-sheet-list">
+            <button class="action-row" @onclick="OpenRenameFromMenu">
+                <span class="action-icon">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19.2 8.8a1.8 1.8 0 0 0 0-2.6l-1.4-1.4a1.8 1.8 0 0 0-2.6 0L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
+                </span>
+                <span class="action-copy"><strong>重命名对话</strong><small>给这次对话起一个更好找的名字</small></span>
+                <span class="chev">›</span>
+            </button>
+            <button class="action-row" disabled="@(MenuConversation.Messages.Count == 0)" @onclick="AskClearMessages">
+                <span class="action-icon">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4.8h6V7M6.5 7l.8 12.2a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4L17.5 7"/></svg>
+                </span>
+                <span class="action-copy"><strong>清空对话消息</strong><small>保留这个对话与所选 AI、知识库，只清除消息</small></span>
+                <span class="chev">›</span>
+            </button>
+            <button class="action-row danger" @onclick="AskDeleteConversation">
+                <span class="action-icon">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4.8h6V7M6.5 7l.8 12.2a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4L17.5 7M10 11v6M14 11v6"/></svg>
+                </span>
+                <span class="action-copy"><strong>删除对话</strong><small>消息与引用记录将被永久删除</small></span>
+                <span class="chev">›</span>
+            </button>
+        </div>
+    </ChildContent>
+        <FooterContent>
+            <button class="btn btn-secondary btn-block" @onclick="CloseChatMenu">关闭</button>
+        </FooterContent>
+    </BottomSheet>
+}
+
+@if (_showRename && MenuConversation is not null)
+{
+    <BottomSheet Title="重命名对话" Subtitle="最多 30 个字，方便以后在列表里找到它" OnClose="() => _showRename = false" DismissOnBackdrop="false">
+    <ChildContent>
+        <div class="form-group">
+            <div class="label-row">
+                <label class="form-label" for="rename-chat-input">对话名称</label>
+                <span class="field-count">@_renameText.Length / 30</span>
+            </div>
+            <input id="rename-chat-input" class="field" type="text" maxlength="30" @bind="_renameText" @bind:event="oninput" placeholder="输入对话名称" />
+        </div>
+        @if (!string.IsNullOrEmpty(_renameError))
+        {
+            <div class="inline-message error">@_renameError</div>
+        }
+    </ChildContent>
+        <FooterContent>
+            <button class="btn btn-secondary" @onclick="() => _showRename = false">取消</button>
+            <button class="btn btn-primary" disabled="@(string.IsNullOrWhiteSpace(_renameText))" @onclick="SaveRenameAsync">保存名称</button>
+        </FooterContent>
+    </BottomSheet>
+}
+
+@if (_confirmDeleteChat && MenuConversation is not null)
+{
+    <ConfirmDialog Title="删除这个对话？" Message="@($"「{AppPalette.Truncate(MenuConversation.Title, 24)}」中的全部消息与引用记录会被永久删除，知识库本身不受影响。此操作无法恢复。")" ConfirmText="删除对话" Danger="true" OnCancel="() => _confirmDeleteChat = false" OnConfirm="DeleteMenuConversationAsync" />
+}
+@if (_confirmClearMessages && MenuConversation is not null)
+{
+    <ConfirmDialog Title="清空全部消息？" Message="@($"「{AppPalette.Truncate(MenuConversation.Title, 24)}」中的对话内容会被清空，但所选 AI 与知识库会保留。此操作无法恢复。")" ConfirmText="清空消息" Danger="true" OnCancel="() => _confirmClearMessages = false" OnConfirm="ClearMenuMessagesAsync" />
+}
+
+@if (_showTeacherEditor)
+{
+    <TeacherEditorOverlay TeacherId="@_teacherEditorId" OnClose="CloseTeacherEditor" OnSaved="OnTeacherSaved" OnDeleted="@(new EventCallback<string>(this, OnTeacherDeleted))" />
+}
+
+@code {
+    [Parameter] public string? InitialConversationId { get; set; }
+    [Parameter] public bool StartNewChat { get; set; }
+    [Parameter] public EventCallback<EntryRef> OnOpenEntry { get; set; }
+    [Parameter] public EventCallback<bool> OnSubpageChanged { get; set; }
+    [Parameter] public EventCallback<string> OnConfigureProvider { get; set; }
+
+    private string? _activeId;
+    private string _draft = "";
+    private const int MaxPendingImages = 3;
+    private const long MaxInputImageBytes = 12L * 1024 * 1024;
+    private readonly List<PendingImage> _pendingImages = new();
+    private bool _imageLoading;
+    private string? _previewImageUrl;
+    private int _composeEpoch;
+    private bool _disposed;
+    private readonly Dictionary<string, bool> _keyReady = new();
+    private bool _initialOpen;
+    private bool _autoOpenSetup;
+
+    private bool _showSetup;
+    private bool _setupEditing;
+    private string _setupProviderId = "";
+    private string _setupTeacherId = "";
+    private readonly HashSet<string> _setupKbIds = new();
+    private string? _setupError;
+    private bool _setupSaving;
+
+    private bool _showTeacherEditor;
+    private string? _teacherEditorId;
+
+    private string? _menuConversationId;
+    private bool _showChatMenu;
+    private bool _showRename;
+    private string _renameText = "";
+    private string? _renameError;
+    private bool _confirmDeleteChat;
+    private bool _confirmClearMessages;
+
+    private bool _sending;
+    private bool _showStreamingBubble;
+    private string _streamText = "";
+    private string _streamReasoning = "";
+    private string? _streamProviderId;
+    private CancellationTokenSource? _cts;
+    private readonly StringBuilder _streamBuffer = new();
+    private readonly StringBuilder _streamReasoningBuffer = new();
+    private long _lastStreamRenderMs;
+    private long _lastReasoningRenderMs;
+    private Stopwatch? _streamWatch;
+    private bool _scrollPending;
+    private bool _scrollSmooth;
+
+    private Conversation? Active => _activeId is null ? null : Store.FindConversation(_activeId);
+    private Conversation? MenuConversation => _menuConversationId is null ? null : Store.FindConversation(_menuConversationId);
+    private AiProvider? SetupProvider => Store.State.Providers.FirstOrDefault(p => p.Id == _setupProviderId);
+    private string EffectiveSetupTeacherId => Store.FindTeacher(_setupTeacherId)?.Id ?? "";
+    private Teacher? SetupTeacher => Store.FindTeacher(EffectiveSetupTeacherId);
+    private List<Conversation> Conversations => Store.State.Conversations.OrderByDescending(c => c.UpdatedAt).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        Store.Changed += OnStoreChanged;
+        if (!string.IsNullOrWhiteSpace(InitialConversationId) && Store.FindConversation(InitialConversationId) is not null)
+        {
+            _activeId = InitialConversationId;
+            _initialOpen = true;
+            _scrollPending = true;
+            _scrollSmooth = false;
+        }
+        else if (StartNewChat)
+        {
+            _autoOpenSetup = true;
+        }
+        if (_activeId is not null)
+            await Images.PopulateAsync(Active);
+        await LoadKeyStatusesAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_initialOpen && _activeId is not null)
+        {
+            _initialOpen = false;
+            await OnSubpageChanged.InvokeAsync(true);
+        }
+        if (_autoOpenSetup)
+        {
+            _autoOpenSetup = false;
+            await OpenNewChatSetupAsync();
+        }
+        if (_scrollPending && _activeId is not null)
+        {
+            _scrollPending = false;
+            try { await JS.InvokeVoidAsync("zhiyu.scrollToBottom", "chat-scroll", _scrollSmooth); } catch { }
+        }
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _composeEpoch++;
+        Store.Changed -= OnStoreChanged;
+        try { _cts?.Cancel(); } catch { }
+        _cts?.Dispose();
+    }
+
+    private void OnStoreChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LoadKeyStatusesAsync()
+    {
+        _keyReady.Clear();
+        foreach (var p in Store.State.Providers)
+        {
+            var key = await Store.Secrets.GetAsync(p.Id);
+            _keyReady[p.Id] = !string.IsNullOrWhiteSpace(key);
+        }
+    }
+
+    private bool ProviderKeyReady(AiProvider p) =>
+        !string.Equals(p.Kind, "none", StringComparison.OrdinalIgnoreCase)
+        && _keyReady.TryGetValue(p.Id, out var ready) && ready;
+
+    private bool ProviderUsable(Conversation conv, AiProvider? provider = null)
+    {
+        if (Store.State.Providers.Count == 0) return false;
+        if (string.IsNullOrWhiteSpace(conv.ProviderId)) return false;
+        provider ??= Store.FindProvider(conv.ProviderId);
+        if (provider is null) return false;
+        if (string.Equals(provider.Kind, "none", StringComparison.OrdinalIgnoreCase)) return false;
+        return Store.State.Providers.Any(p => p.Id == conv.ProviderId
+            && !string.Equals(p.Kind, "none", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string ProviderModelName(AiProvider p) =>
+        string.IsNullOrWhiteSpace(p.Model) ? p.Name : p.Model;
+
+    private static string WelcomeCopy(AiProvider provider, bool providerUsable, bool keyReady)
+    {
+        if (!providerUsable) return "当前对话的 AI 模型已删除或不可用。请先添加或选择一个可用的 AI 模型，再开始提问。";
+        if (!keyReady) return "这个模型还没有配置 API Key，配置后就可以开始提问。";
+        return $"{provider.Name} 已准备好。回答会参考你引用的知识库，并尽量标出引用来源。";
+    }
+
+    private string TeacherWelcomeCopy(Conversation conv)
+    {
+        var books = ReferencedKbs(conv);
+        if (books.Count == 0) return "书单为空，请编辑老师";
+        var names = string.Join("、", books.Select(k => $"《{k.Name}》"));
+        return $"本对话会使用创建时的书单：{names}。每次新对话都是全新会话，只带本对话的历史，回答会尽量标出引用来源。";
+    }
+
+    private string SetupSubtitle(Teacher? teacher)
+    {
+        if (_setupEditing)
+            return teacher is not null
+                ? "切换 AI 将从下一条消息开始生效，本对话的书单快照保持不变"
+                : "切换 AI 或调整引用的知识库，将从下一条消息开始生效";
+        return "选一位老师，让 TA 用你的书来讲课；每次新对话都是全新的会话";
+    }
+
+    private List<KnowledgeBase> TeacherBooks(Teacher teacher) =>
+        teacher.KnowledgeBaseIds.Select(id => Store.FindKb(id)).Where(k => k is not null).Select(k => k!).ToList();
+
+    private List<KnowledgeBase> SnapshotBooks(Conversation conv) => ReferencedKbs(conv);
+
+    private bool SnapshotChanged(Conversation conv, Teacher teacher)
+    {
+        var snapshot = conv.KnowledgeBaseIds.Where(id => Store.FindKb(id) is not null);
+        var current = teacher.KnowledgeBaseIds.Where(id => Store.FindKb(id) is not null);
+        return !snapshot.SequenceEqual(current);
+    }
+
+    private string DefaultProviderId() =>
+        Store.State.Providers.Any(p => p.Id == Store.State.Settings.LastProviderId
+            && !string.Equals(p.Kind, "none", StringComparison.OrdinalIgnoreCase))
+            ? Store.State.Settings.LastProviderId
+            : Store.State.Providers.FirstOrDefault(p => !string.Equals(p.Kind, "none", StringComparison.OrdinalIgnoreCase))?.Id ?? "";
+
+    private async Task AddProviderAsync()
+    {
+        _showSetup = false;
+        await OnConfigureProvider.InvokeAsync(AppStore.AddProviderSentinel);
+    }
+
+    private void OpenTeacherEditor(string? teacherId)
+    {
+        if (_sending) return;
+        _teacherEditorId = string.IsNullOrWhiteSpace(teacherId) ? null : teacherId;
+        _showTeacherEditor = true;
+    }
+
+    private void CloseTeacherEditor()
+    {
+        _showTeacherEditor = false;
+        _teacherEditorId = null;
+    }
+
+    private void OnTeacherSaved(string teacherId) => CloseTeacherEditor();
+
+    private void OnTeacherDeleted(string teacherId) => CloseTeacherEditor();
+
+    private async Task FixActiveProviderAsync()
+    {
+        if (Store.State.Providers.Count == 0)
+        {
+            await AddProviderAsync();
+            return;
+        }
+        await OpenExistingChatSetup();
+    }
+
+    private static string ConversationSnippet(Conversation conv)
+    {
+        var last = conv.Messages.LastOrDefault(m => !string.IsNullOrWhiteSpace(m.Content) || ((m.Images?.Count ?? 0) > 0));
+        if (last is null) return "还没有消息，打开后问第一个问题吧";
+        var who = last.Role == "user" ? "你：" : "";
+        var text = MarkdownRenderer.ToPlainText(last.Content);
+        if (string.IsNullOrWhiteSpace(text) && ((last.Images?.Count ?? 0) > 0))
+        {
+            var count = last.Images!.Count;
+            return who + "[图片]" + (count > 1 ? $" ×{count}" : "");
+        }
+        return who + AppPalette.Truncate(text, 58);
+    }
+
+    private List<KnowledgeBase> ReferencedKbs(Conversation conv) =>
+        conv.KnowledgeBaseIds.Select(id => Store.FindKb(id)).Where(k => k is not null).Select(k => k!).ToList();
+
+    private async Task OpenConversationAsync(string id)
+    {
+        var conv = Store.FindConversation(id);
+        if (conv is null) return;
+        _activeId = id;
+        _draft = "";
+        _streamText = "";
+        _streamReasoning = "";
+        _streamReasoningBuffer.Clear();
+        _previewImageUrl = null;
+        await ClearPendingImagesAsync();
+        _scrollPending = true;
+        _scrollSmooth = false;
+        await Images.PopulateAsync(conv);
+        await OnSubpageChanged.InvokeAsync(true);
+    }
+
+    private async Task BackToListAsync()
+    {
+        if (_sending) return;
+        _activeId = null;
+        _draft = "";
+        _streamReasoning = "";
+        _streamReasoningBuffer.Clear();
+        _previewImageUrl = null;
+        await ClearPendingImagesAsync();
+        await OnSubpageChanged.InvokeAsync(false);
+    }
+
+    private async Task OpenNewChatSetupAsync()
+    {
+        await OpenNewChatSetupWithTeacherAsync(null);
+    }
+
+    private async Task OpenNewChatSetupForTeacherAsync(string teacherId)
+    {
+        var teacher = Store.FindTeacher(teacherId);
+        if (teacher is null) return;
+        if (TeacherBooks(teacher).Count == 0)
+        {
+            Ui.Toast("这位老师的书单为空，请先编辑老师补充书籍。");
+            return;
+        }
+        await OpenNewChatSetupWithTeacherAsync(teacher.Id);
+    }
+
+    private async Task OpenNewChatSetupWithTeacherAsync(string? teacherId)
+    {
+        if (Store.State.Providers.Count == 0)
+        {
+            await AddProviderAsync();
+            return;
+        }
+        _setupEditing = false;
+        _setupTeacherId = "";
+        if (!string.IsNullOrWhiteSpace(teacherId))
+        {
+            var picked = Store.FindTeacher(teacherId);
+            if (picked is not null && TeacherBooks(picked).Count > 0) _setupTeacherId = picked.Id;
+        }
+        else
+        {
+            var lastTeacher = Store.FindTeacher(Store.State.Settings.LastTeacherId);
+            if (lastTeacher is not null && TeacherBooks(lastTeacher).Count > 0) _setupTeacherId = lastTeacher.Id;
+        }
+        _setupProviderId = DefaultProviderId();
+        _setupKbIds.Clear();
+        var known = Store.State.KnowledgeBases.Select(k => k.Id).ToHashSet();
+        var last = Store.State.Settings.LastKbIds.Where(known.Contains).ToList();
+        foreach (var id in last) _setupKbIds.Add(id);
+        _setupError = null;
+        _showSetup = true;
+        await LoadKeyStatusesAsync();
+    }
+
+    private async Task OpenExistingChatSetup()
+    {
+        var conv = Active;
+        if (conv is null || _sending) return;
+        _setupEditing = true;
+        _setupTeacherId = Store.FindTeacher(conv.TeacherId)?.Id ?? "";
+        _setupProviderId = Store.State.Providers.Any(p => p.Id == conv.ProviderId
+            && !string.Equals(p.Kind, "none", StringComparison.OrdinalIgnoreCase))
+            ? conv.ProviderId
+            : DefaultProviderId();
+        _setupKbIds.Clear();
+        foreach (var id in conv.KnowledgeBaseIds) _setupKbIds.Add(id);
+        _setupError = null;
+        _showSetup = true;
+        await LoadKeyStatusesAsync();
+    }
+
+    private void CloseSetup()
+    {
+        _showSetup = false;
+        _setupError = null;
+    }
+
+    private void ToggleSetupKb(string id)
+    {
+        if (!_setupKbIds.Add(id)) _setupKbIds.Remove(id);
+    }
+
+    private void SelectSetupTeacherNone()
+    {
+        _setupTeacherId = "";
+        _setupError = null;
+    }
+
+    private void SelectSetupTeacher(string teacherId)
+    {
+        _setupTeacherId = teacherId;
+        _setupError = null;
+    }
+
+    private void SelectAllSetupKbs()
+    {
+        foreach (var kb in Store.State.KnowledgeBases) _setupKbIds.Add(kb.Id);
+    }
+
+    private async Task SaveSetupAsync()
+    {
+        if (_setupSaving) return;
+        _setupError = null;
+        var provider = SetupProvider;
+        if (provider is null) { _setupError = "请选择一个 AI 模型。"; return; }
+
+        if (_setupEditing && Active is not null)
+        {
+            _setupSaving = true;
+            try
+            {
+                var teacherId = EffectiveSetupTeacherId.Length == 0 ? null : EffectiveSetupTeacherId;
+                await Store.UpdateConversationSettingsAsync(Active.Id, provider.Id, _setupKbIds.ToList(), teacherId);
+                _showSetup = false;
+                Ui.Toast("对话设置已更新");
+                await LoadKeyStatusesAsync();
+            }
+            catch (InvalidOperationException ex)
+            {
+                _setupError = string.IsNullOrWhiteSpace(ex.Message) ? "请先添加 AI 模型。" : ex.Message;
+            }
+            catch (Exception)
+            {
+                _setupError = "保存对话设置失败，请重试。";
+            }
+            finally
+            {
+                _setupSaving = false;
+            }
+            return;
+        }
+
+        var teacher = SetupTeacher;
+        if (teacher is not null && TeacherBooks(teacher).Count == 0)
+        {
+            _setupError = "这位老师的书单为空，请先编辑老师补充书籍。";
+            return;
+        }
+
+        _setupSaving = true;
+        try
+        {
+            var conv = teacher is not null
+                ? await Store.CreateConversationAsync(provider.Id, [], teacher.Id)
+                : await Store.CreateConversationAsync(provider.Id, _setupKbIds.ToList());
+            _showSetup = false;
+            _activeId = conv.Id;
+            _draft = "";
+            _previewImageUrl = null;
+            await ClearPendingImagesAsync();
+            _scrollPending = true;
+            _scrollSmooth = false;
+            await OnSubpageChanged.InvokeAsync(true);
+            await LoadKeyStatusesAsync();
+        }
+        catch (InvalidOperationException ex)
+        {
+            _setupError = string.IsNullOrWhiteSpace(ex.Message) ? "请先添加 AI 模型。" : ex.Message;
+        }
+        catch (Exception)
+        {
+            _setupError = "保存对话设置失败，请重试。";
+        }
+        finally
+        {
+            _setupSaving = false;
+        }
+    }
+
+    private List<string> Suggestions(Conversation conv)
+    {
+        var kbs = ReferencedKbs(conv);
+        var teacher = Store.FindTeacher(conv.TeacherId);
+        if (teacher is not null)
+        {
+            if (kbs.Count == 0) return [];
+            var teacherList = new List<string> { "老师，请串讲这几本书的核心脉络" };
+            var teacherEntries = kbs.SelectMany(k => k.Entries.Select(e => e.Title)).Take(2).ToList();
+            foreach (var title in teacherEntries)
+                teacherList.Add($"「{title}」的要点是什么？");
+            return teacherList;
+        }
+        var entries = kbs.SelectMany(k => k.Entries.Select(e => e.Title)).Take(3).ToList();
+        var list = new List<string>();
+        if (kbs.Count > 0 && kbs.Any(k => k.Entries.Count > 0))
+        {
+            list.Add("帮我梳理所选知识库的核心脉络");
+            foreach (var title in entries.Take(2))
+                list.Add($"「{title}」的要点是什么？");
+        }
+        else
+        {
+            list.Add("帮我制定一个 7 天学习计划");
+            list.Add("什么是费曼学习法？");
+            list.Add("怎样把复杂概念讲清楚？");
+        }
+        return list.Take(3).ToList();
+    }
+
+    private async Task SendSuggestionAsync(string text)
+    {
+        var conv = Active;
+        if (_sending || conv is null || !ProviderUsable(conv) || !ProviderKeyReady(Store.FindProvider(conv.ProviderId))) return;
+        _draft = text;
+        await SendAsync();
+    }
+
+    private async Task SendAsync()
+    {
+        if (_sending || _imageLoading) return;
+        var conv = Active;
+        if (conv is null) return;
+        if (!ProviderUsable(conv) || !ProviderKeyReady(Store.FindProvider(conv.ProviderId))) return;
+        var text = (_draft ?? "").Trim();
+        if (text.Length == 0 && _pendingImages.Count == 0) return;
+        if (text.Length > 4000) text = text[..4000];
+
+        var pending = _pendingImages.ToList();
+        var images = new List<ChatImage>();
+        var skipped = 0;
+        _sending = true;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            // 先把待发送图片写入本地 chat-images/，消息中只保存元数据。
+            foreach (var item in pending)
+            {
+                try
+                {
+                    images.Add(await Images.SaveAsync(item.DataUrl, item.Width, item.Height));
+                }
+                catch (Exception)
+                {
+                    skipped++;
+                }
+            }
+            if (images.Count == 0 && text.Length == 0)
+            {
+                // 全部图片保存失败且没有文字：保留 pending，让用户移除或重新选择。
+                _sending = false;
+                Ui.Toast("图片保存失败，请重新选择图片后再试");
+                await InvokeAsync(StateHasChanged);
+                return;
+            }
+            if (skipped > 0)
+                Ui.Toast(images.Count == 0 ? "图片保存失败，已跳过图片" : $"有 {skipped} 张图片保存失败，已跳过");
+
+            _draft = "";
+            await ClearPendingImagesAsync();
+            var userMsg = new ChatMessage { Role = "user", Content = text, Images = images };
+            await Store.AddMessageAsync(conv.Id, userMsg);
+            _scrollPending = true;
+            _scrollSmooth = true;
+            _sending = false;
+            await StreamReplyAsync(conv, text);
+        }
+        catch (Exception)
+        {
+            _sending = false;
+            Ui.Toast("发送失败，请重试");
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task StreamReplyAsync(Conversation conv, string userText)
+    {
+        if (_sending) return;
+        var provider = Store.FindProvider(conv.ProviderId);
+        if (!ProviderUsable(conv, provider) || !ProviderKeyReady(provider)) return;
+        _sending = true;
+        _showStreamingBubble = true;
+        _streamProviderId = provider.Id;
+        _streamBuffer.Clear();
+        _streamText = "";
+        _streamReasoningBuffer.Clear();
+        _streamReasoning = "";
+        _lastStreamRenderMs = 0;
+        // 首个思考片段立即渲染，避免模型思考时长时间只显示“正在思考…”。
+        _lastReasoningRenderMs = -55;
+        _streamWatch = Stopwatch.StartNew();
+        _cts?.Dispose();
+        _cts = new CancellationTokenSource();
+        _scrollPending = true;
+        _scrollSmooth = false;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            var result = await Engine.StreamReplyAsync(conv, userText, async delta =>
+            {
+                _streamBuffer.Append(delta);
+                _streamText = _streamBuffer.ToString();
+                var now = _streamWatch!.ElapsedMilliseconds;
+                if (now - _lastStreamRenderMs >= 55)
+                {
+                    _lastStreamRenderMs = now;
+                    _scrollPending = true;
+                    _scrollSmooth = false;
+                    await InvokeAsync(StateHasChanged);
+                }
+            }, _cts.Token, async reasoning =>
+            {
+                _streamReasoningBuffer.Append(reasoning);
+                _streamReasoning = _streamReasoningBuffer.ToString();
+                var now = _streamWatch!.ElapsedMilliseconds;
+                if (now - _lastReasoningRenderMs >= 55)
+                {
+                    _lastReasoningRenderMs = now;
+                    _scrollPending = true;
+                    _scrollSmooth = false;
+                    await InvokeAsync(StateHasChanged);
+                }
+            });
+
+            _showStreamingBubble = false;
+            if (!string.IsNullOrWhiteSpace(result.Notice)) Ui.Toast(result.Notice);
+            conv.Messages.Add(new ChatMessage
+            {
+                Role = "assistant",
+                Content = result.Content.Trim(),
+                Citations = result.Citations,
+                Reasoning = result.Reasoning ?? "",
+                WebSources = result.WebSources ?? [],
+                ProviderId = result.ProviderId,
+                ModelName = result.ModelName
+            });
+            await Store.SaveConversationAsync(conv.Id);
+            _scrollPending = true;
+            _scrollSmooth = true;
+        }
+        catch (Exception) when (_cts?.IsCancellationRequested == true)
+        {
+            _showStreamingBubble = false;
+            var partial = _streamBuffer.ToString().Trim();
+            if (partial.Length > 0)
+            {
+                conv.Messages.Add(new ChatMessage
+                {
+                    Role = "assistant",
+                    Content = partial + "\n\n（已停止生成）",
+                    Reasoning = _streamReasoning,
+                    ProviderId = provider.Id,
+                    ModelName = ProviderModelName(provider)
+                });
+                await Store.SaveConversationAsync(conv.Id);
+            }
+            Ui.Toast("已停止生成");
+        }
+        catch (AiException ex)
+        {
+            _showStreamingBubble = false;
+            var partial = _streamBuffer.ToString().Trim();
+            var content = partial.Length > 0 ? partial + "\n\n" + ex.Message : ex.Message;
+            conv.Messages.Add(new ChatMessage
+            {
+                Role = "assistant",
+                Content = content,
+                Reasoning = _streamReasoning,
+                IsError = true,
+                ProviderId = provider.Id,
+                ModelName = ProviderModelName(provider)
+            });
+            await Store.SaveConversationAsync(conv.Id);
+            _scrollPending = true;
+            _scrollSmooth = true;
+        }
+        catch (Exception)
+        {
+            _showStreamingBubble = false;
+            conv.Messages.Add(new ChatMessage
+            {
+                Role = "assistant",
+                Content = "生成回答时出现了一点意外，请点击下方「重新尝试」。如果仍然失败，可以换一个模型或稍后再试。",
+                Reasoning = _streamReasoning,
+                IsError = true,
+                ProviderId = provider.Id,
+                ModelName = ProviderModelName(provider)
+            });
+            await Store.SaveConversationAsync(conv.Id);
+            _scrollPending = true;
+            _scrollSmooth = true;
+        }
+        finally
+        {
+            _sending = false;
+            _showStreamingBubble = false;
+            _streamText = "";
+            _streamReasoning = "";
+            _streamReasoningBuffer.Clear();
+            _streamWatch?.Stop();
+            _cts?.Dispose();
+            _cts = null;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void StopGenerating()
+    {
+        try { _cts?.Cancel(); } catch { }
+    }
+
+    private async Task ToggleDeepThinkingAsync()
+    {
+        var conv = Active;
+        if (conv is null || _sending) return;
+        if (!ProviderVendors.SupportsDeepSeekOptions(Store.FindProvider(conv.ProviderId))) return;
+        await Store.UpdateConversationCapabilitiesAsync(conv.Id, !conv.DeepThinkingEnabled, conv.WebSearchEnabled);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task ToggleWebSearchAsync()
+    {
+        var conv = Active;
+        if (conv is null || _sending) return;
+        if (!ProviderVendors.SupportsDeepSeekOptions(Store.FindProvider(conv.ProviderId))) return;
+        await Store.UpdateConversationCapabilitiesAsync(conv.Id, conv.DeepThinkingEnabled, !conv.WebSearchEnabled);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task RetryAsync()
+    {
+        if (_sending || _imageLoading) return;
+        var conv = Active;
+        if (conv is null || conv.Messages.Count < 2) return;
+        var last = conv.Messages[^1];
+        if (!last.IsError) return;
+        var prev = conv.Messages[^2];
+        if (prev.Role != "user") return;
+        if (!ProviderUsable(conv) || !ProviderKeyReady(Store.FindProvider(conv.ProviderId))) return;
+        conv.Messages.RemoveAt(conv.Messages.Count - 1);
+        await Store.SaveConversationAsync(conv.Id);
+        await StreamReplyAsync(conv, prev.Content);
+    }
+
+    // ---------- 图片附件 ----------
+
+    private async Task OnImagesSelectedAsync(InputFileChangeEventArgs e)
+    {
+        if (_sending || _disposed) return;
+        var activeConv = Active;
+        if (activeConv is null
+            || !ProviderUsable(activeConv)
+            || !ProviderKeyReady(Store.FindProvider(activeConv.ProviderId))) return;
+        var epoch = _composeEpoch;
+        var conversationId = _activeId;
+        try
+        {
+            var remaining = MaxPendingImages - _pendingImages.Count;
+            if (remaining <= 0)
+            {
+                Ui.Toast($"每条消息最多插入 {MaxPendingImages} 张图片");
+                return;
+            }
+
+            IReadOnlyList<IBrowserFile> files;
+            try
+            {
+                files = e.GetMultipleFiles(64);
+            }
+            catch (Exception)
+            {
+                Ui.Toast($"每条消息最多插入 {MaxPendingImages} 张图片");
+                return;
+            }
+            if (files.Count == 0) return;
+
+            _imageLoading = true;
+            await InvokeAsync(StateHasChanged);
+            var added = 0;
+            var lastError = "";
+            if (files.Count > remaining)
+                lastError = $"每条消息最多 {MaxPendingImages} 张图片，已忽略超出的 {files.Count - remaining} 张";
+
+            foreach (var file in files.Take(remaining))
+            {
+                if (_sending || _disposed || epoch != _composeEpoch || conversationId != _activeId) break;
+                if (file.Size <= 0)
+                {
+                    lastError = "图片文件为空，已跳过";
+                    continue;
+                }
+                if (file.Size > MaxInputImageBytes)
+                {
+                    lastError = $"「{AppPalette.Truncate(file.Name, 14)}」超过 12 MB，已跳过";
+                    continue;
+                }
+                var mime = ResolveImageMime(file);
+                if (mime is null)
+                {
+                    lastError = "仅支持 JPG、PNG、WebP 或 GIF 图片";
+                    continue;
+                }
+                try
+                {
+                    // 在 C# 中把原始文件读成 data URL，交给 WebView 的 canvas 压缩为 JPEG。
+                    await using var stream = file.OpenReadStream(MaxInputImageBytes);
+                    using var buffer = new MemoryStream();
+                    await stream.CopyToAsync(buffer);
+                    var bytes = buffer.ToArray();
+                    if (bytes.Length == 0)
+                    {
+                        lastError = "图片文件为空，已跳过";
+                        continue;
+                    }
+                    var source = $"data:{mime};base64,{Convert.ToBase64String(bytes)}";
+                    var resultJson = await JS.InvokeAsync<string>("zhiyu.compressChatImage", source);
+                    if (_sending || _disposed || epoch != _composeEpoch || conversationId != _activeId) break;
+                    if (!TryParsePendingImage(resultJson, out var pending, out var error))
+                    {
+                        lastError = $"图片处理失败：{error ?? "请换一张图片重试"}";
+                        continue;
+                    }
+                    if (_pendingImages.Count >= MaxPendingImages) break;
+                    if (pending is not null) _pendingImages.Add(pending);
+                    added++;
+                }
+                catch (IOException)
+                {
+                    lastError = "读取图片失败或文件超过 12 MB，已跳过";
+                }
+                catch (Exception)
+                {
+                    lastError = "图片处理失败，请换一张图片重试";
+                }
+            }
+
+            if (added > 0)
+            {
+                // 待发送缩略图条出现后聊天区会变矮，保持滚动在最新消息处。
+                _scrollPending = true;
+                _scrollSmooth = false;
+            }
+            if (!_disposed && epoch == _composeEpoch && conversationId == _activeId)
+            {
+                if (!string.IsNullOrEmpty(lastError)) Ui.Toast(lastError);
+                else if (added > 0) Ui.Toast($"已添加 {added} 张图片");
+            }
+        }
+        finally
+        {
+            _imageLoading = false;
+            await ResetImageInputAsync();
+            if (!_disposed)
+            {
+                try { await InvokeAsync(StateHasChanged); } catch { }
+            }
+        }
+    }
+
+    private static string? ResolveImageMime(IBrowserFile file)
+    {
+        var type = (file.ContentType ?? "").Trim().ToLowerInvariant();
+        if (type is "image/jpeg" or "image/png" or "image/webp" or "image/gif") return type;
+        if (type == "image/jpg") return "image/jpeg";
+        var ext = Path.GetExtension(file.Name ?? "").ToLowerInvariant();
+        return ext switch
+        {
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            ".gif" => "image/gif",
+            _ => null
+        };
+    }
+
+    private static bool TryParsePendingImage(string? json, out PendingImage? image, out string? error)
+    {
+        image = null;
+        error = null;
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            error = "图片处理失败";
+            return false;
+        }
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                error = "图片处理失败";
+                return false;
+            }
+            if (!root.TryGetProperty("ok", out var ok) || ok.ValueKind != JsonValueKind.True)
+            {
+                error = root.TryGetProperty("error", out var err) && err.ValueKind == JsonValueKind.String
+                    ? err.GetString()
+                    : "图片处理失败";
+                return false;
+            }
+            var dataUrl = root.TryGetProperty("dataUrl", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
+            if (string.IsNullOrWhiteSpace(dataUrl)
+                || !dataUrl.StartsWith("data:image/jpeg;base64,", StringComparison.OrdinalIgnoreCase))
+            {
+                error = "压缩结果无效";
+                return false;
+            }
+            var width = root.TryGetProperty("width", out var w) && w.TryGetInt32(out var wv) ? wv : 0;
+            var height = root.TryGetProperty("height", out var h) && h.TryGetInt32(out var hv) ? hv : 0;
+            var size = root.TryGetProperty("sizeBytes", out var s) && s.TryGetInt64(out var sv) ? sv : 0;
+            if (width <= 0 || height <= 0)
+            {
+                error = "无法识别图片尺寸";
+                return false;
+            }
+            image = new PendingImage { DataUrl = dataUrl, Width = width, Height = height, SizeBytes = size };
+            return true;
+        }
+        catch (JsonException)
+        {
+            error = "图片处理失败";
+            return false;
+        }
+    }
+
+    private void RemovePendingImage(int index)
+    {
+        if (_sending || _disposed) return;
+        if (index < 0 || index >= _pendingImages.Count) return;
+        _pendingImages.RemoveAt(index);
+    }
+
+    private void OpenImagePreview(string? dataUrl)
+    {
+        if (string.IsNullOrEmpty(dataUrl)) return;
+        _previewImageUrl = dataUrl;
+    }
+
+    private void CloseImagePreview() => _previewImageUrl = null;
+
+    private async Task ResetImageInputAsync()
+    {
+        try { await JS.InvokeVoidAsync("zhiyu.resetFileInput", "chat-image-input"); } catch { }
+    }
+
+    private async Task ClearPendingImagesAsync()
+    {
+        _composeEpoch++;
+        _pendingImages.Clear();
+        await ResetImageInputAsync();
+    }
+
+    private sealed class PendingImage
+    {
+        public string DataUrl { get; set; } = "";
+        public int Width { get; set; }
+        public int Height { get; set; }
+        public long SizeBytes { get; set; }
+    }
+
+    private static List<WebSource> VisibleWebSources(ChatMessage m)
+    {
+        var list = new List<WebSource>();
+        if (m.WebSources is null) return list;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var source in m.WebSources)
+        {
+            if (source is null) continue;
+            var title = (source.Title ?? "").Trim();
+            var url = (source.Url ?? "").Trim();
+            var snippet = (source.Snippet ?? "").Trim();
+            var site = (source.SiteName ?? "").Trim();
+            if (title.Length == 0 && url.Length == 0 && snippet.Length == 0 && site.Length == 0) continue;
+            // DeepSeek 有时会为同一网页的多次引用追加 #1、#2 之类的纯数字锚点；
+            // 展示时按去掉该锚点的地址去重，避免同一来源重复出现，但保留原始链接。
+            var keyUrl = url;
+            var hash = keyUrl.LastIndexOf('#');
+            if (hash > 0 && hash < keyUrl.Length - 1
+                && keyUrl[(hash + 1)..].All(char.IsDigit))
+            {
+                keyUrl = keyUrl[..hash];
+            }
+            var key = url.Length > 0 ? "url:" + keyUrl : "text:" + title + "\n" + snippet;
+            if (!seen.Add(key)) continue;
+            list.Add(source);
+        }
+        return list;
+    }
+
+    private static string WebSourceHttpUrl(WebSource source)
+    {
+        var url = (source.Url ?? "").Trim();
+        if (url.Length == 0) return "";
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+            ? uri.AbsoluteUri
+            : "";
+    }
+
+    private static string WebSourceTitle(WebSource source)
+    {
+        var title = (source.Title ?? "").Trim();
+        if (title.Length > 0) return title;
+        var url = (source.Url ?? "").Trim();
+        return url.Length > 0 ? url : "未命名来源";
+    }
+
+    private static string WebSourceSite(WebSource source)
+    {
+        var site = (source.SiteName ?? "").Trim();
+        if (site.Length > 0) return site;
+        var url = WebSourceHttpUrl(source);
+        return url.Length > 0 && Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.Host : "";
+    }
+
+    private async Task CopyMessageAsync(ChatMessage m)
+    {
+        var ok = await Platform.CopyTextAsync(MarkdownRenderer.ToPlainText(m.Content));
+        Ui.Toast(ok ? "已复制回答内容" : "复制失败");
+    }
+
+    private Task OpenCitationAsync(Citation c) =>
+        OnOpenEntry.InvokeAsync(new EntryRef(c.KnowledgeBaseId, c.EntryId));
+
+    private void OpenChatMenu(string conversationId)
+    {
+        if (_sending) return;
+        _menuConversationId = conversationId;
+        _showChatMenu = true;
+    }
+
+    private void CloseChatMenu()
+    {
+        _showChatMenu = false;
+        _confirmDeleteChat = false;
+        _confirmClearMessages = false;
+        _showRename = false;
+    }
+
+    private void OpenRenameFromMenu()
+    {
+        var conv = MenuConversation;
+        if (conv is null) return;
+        _showChatMenu = false;
+        _renameText = conv.Title;
+        _renameError = null;
+        _showRename = true;
+    }
+
+    private async Task SaveRenameAsync()
+    {
+        var conv = MenuConversation;
+        if (conv is null) return;
+        if (string.IsNullOrWhiteSpace(_renameText)) { _renameError = "请输入对话名称。"; return; }
+        await Store.RenameConversationAsync(conv.Id, _renameText);
+        _showRename = false;
+        Ui.Toast("对话名称已更新");
+    }
+
+    private void AskClearMessages()
+    {
+        _showChatMenu = false;
+        _confirmClearMessages = true;
+    }
+
+    private void AskDeleteConversation()
+    {
+        _showChatMenu = false;
+        _confirmDeleteChat = true;
+    }
+
+    private async Task DeleteMenuConversationAsync()
+    {
+        var conv = MenuConversation;
+        _confirmDeleteChat = false;
+        if (conv is null) return;
+        var wasActive = _activeId == conv.Id;
+        await Store.DeleteConversationAsync(conv.Id);
+        _menuConversationId = null;
+        if (wasActive)
+        {
+            _activeId = null;
+            _draft = "";
+            _previewImageUrl = null;
+            await ClearPendingImagesAsync();
+            await OnSubpageChanged.InvokeAsync(false);
+        }
+        Ui.Toast("对话已删除");
+    }
+
+    private async Task ClearMenuMessagesAsync()
+    {
+        var conv = MenuConversation;
+        _confirmClearMessages = false;
+        if (conv is null) return;
+        await Store.ClearConversationMessagesAsync(conv.Id);
+        _menuConversationId = null;
+        if (_activeId == conv.Id)
+        {
+            _previewImageUrl = null;
+            await ClearPendingImagesAsync();
+        }
+        _scrollPending = true;
+        Ui.Toast("对话消息已清空");
+    }
+
+}

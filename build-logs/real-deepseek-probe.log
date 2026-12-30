@@ -1,0 +1,13 @@
+=== 知屿 v1.1 真实 DeepSeek 探测 ===
+[初始化] 已在进程内读取密钥；日志仅保留状态、耗时、模型名与回复/错误摘要，不输出任何凭据或完整请求内容。
+[1/5] GET /models status=200 duration_ms=216 attempts=1 model_count=2 models="deepseek-flash, deepseek-v4-pro"
+[2/5] 非流式 deepseek-chat status=200 duration_ms=920 attempts=1 usage=yes reply="间隔重复是一种通过在逐渐拉长的时间间隔内反复复习所学内容，以对抗遗忘曲线、强化长期记忆的学习技术。它属于基于认知科学（记忆心理学）的主动学习方法，常被视为实证高效学习法的一种。"
+[3/5] 流式 deepseek-chat status=200 duration_ms=848 attempts=1 delta_count=43 done=yes first="主动" last="。" parse_errors=0
+[4/5] 图片 fixture=tests/fixtures/vision-question.png actual_dimensions=640x400 png_bytes=4098 data_url=ready
+[4/5] 图片 deepseek-chat status=200 duration_ms=519 attempts=1 reply="图片中的算式是： **2 + 2 = ?** 答案是：**4**（填入右下方的方框内）。"
+[4/5] 图片 deepseek-flash status=200 duration_ms=624 attempts=1 reply="图片中的算式是：**2 + 2 = ?** 答案是：**4**"
+[5/5] 桥接子进程已就绪：http://127.0.0.1:8788/v1
+[5/5] 桥接 GET /v1/models status=200 duration_ms=174 attempts=1 models="deepseek-flash, deepseek-v4-pro"
+[5/5] 桥接非流式 deepseek-chat status=200 duration_ms=687 attempts=1 reply="桥接正常"
+[5/5] 桥接流式 deepseek-chat status=200 duration_ms=449 attempts=1 delta_count=3 done=yes first="桥" last="正常" text="桥接正常"
+=== 探测结束；key_status=valid；桥接子进程已关闭 ===

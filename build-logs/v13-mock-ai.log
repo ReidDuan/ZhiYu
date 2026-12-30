@@ -1,0 +1,8 @@
+[2026-12-30T10:53:00.232Z] listening on 8787
+[2026-12-30T10:53:00.335Z] 200 protocol=openai model=unknown stream=false refs=0 test=false images=0 marker=0
+[2026-12-30T10:53:18.081Z] 200 protocol=openai model=unknown stream=false refs=0 test=false images=0 marker=0
+[2026-12-30T10:53:18.642Z] 200 protocol=openai model=zhiyu-mock stream=false refs=0 test=true images=0 marker=0
+[2026-12-30T10:53:22.216Z] 200 protocol=openai model=zhiyu-mock stream=true refs=1 test=false images=0 marker=1
+[2026-12-30T10:53:23.978Z] 200 protocol=openai model=zhiyu-mock stream=true refs=1 test=false images=0 marker=1
+[2026-12-30T10:53:26.578Z] 200 protocol=openai model=zhiyu-mock stream=true refs=1 test=false images=0 marker=0
+[2026-12-30T10:53:28.990Z] 200 protocol=openai model=zhiyu-mock stream=true refs=6 test=false images=0 marker=0

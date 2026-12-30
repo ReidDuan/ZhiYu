@@ -1,0 +1,127 @@
+@inject AppStore Store
+@inject UiService Ui
+@inject IJSRuntime JS
+
+<BottomSheet Title="@(IsEdit ? "编辑知识库" : "新建知识库")" Subtitle="@(IsEdit ? "调整名称、简介与书脊颜色" : "给新的学习主题留一座岛")" OnClose="OnClose" DismissOnBackdrop="false">
+    <ChildContent>
+    <div class="kb-preview" style="--kb-color:@_color; --kb-soft:@AppPalette.SoftColor(_color)">
+        <span class="kb-preview-icon">@_icon</span>
+        <div>
+            <strong>@(string.IsNullOrWhiteSpace(_name) ? "知识库名称" : _name)</strong>
+            <small>@(string.IsNullOrWhiteSpace(_description) ? "用一句话说明这里会收纳什么" : _description)</small>
+        </div>
+    </div>
+    <div class="form-group">
+        <div class="label-row">
+            <label class="form-label" for="kb-name-input">名称 <span class="required">*</span></label>
+            <span class="field-count">@_name.Length / 24</span>
+        </div>
+        <input id="kb-name-input" class="field" type="text" maxlength="24" placeholder="例如：高数、英语阅读、项目复盘" @bind="_name" @bind:event="oninput" />
+    </div>
+    <div class="form-group">
+        <div class="label-row">
+            <label class="form-label" for="kb-desc-input">简介 <span class="optional">可选</span></label>
+            <span class="field-count">@_description.Length / 80</span>
+        </div>
+        <input id="kb-desc-input" class="field" type="text" maxlength="80" placeholder="一句话描述这座知识岛" @bind="_description" @bind:event="oninput" />
+    </div>
+    <div class="form-group">
+        <span class="form-label">选择图标</span>
+        <div class="icon-picker" role="group" aria-label="选择图标">
+            @foreach (var icon in AppPalette.KbIcons)
+            {
+                <button type="button" class="icon-choice @(_icon == icon ? "selected" : "")" aria-label="图标 @icon" aria-pressed="@(_icon == icon ? "true" : "false")" @onclick="() => _icon = icon">@icon</button>
+            }
+        </div>
+    </div>
+    <div class="form-group">
+        <span class="form-label">书脊颜色</span>
+        <div class="color-picker" role="group" aria-label="选择颜色">
+            @foreach (var color in AppPalette.KbColors)
+            {
+                <button type="button" class="color-choice @(_color == color ? "selected" : "")" style="background:@color" aria-label="颜色 @color" aria-pressed="@(_color == color ? "true" : "false")" @onclick="() => _color = color">
+                    @if (_color == color)
+                    {
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12.5l4 4L18 7.5"/></svg>
+                    }
+                </button>
+            }
+        </div>
+    </div>
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="inline-message error" role="alert">@_error</div>
+    }
+    </ChildContent>
+    <FooterContent>
+        <button class="btn btn-secondary" @onclick="OnClose">取消</button>
+        <button class="btn btn-primary" disabled="@(_saving || string.IsNullOrWhiteSpace(_name))" @onclick="SaveAsync">@(_saving ? "正在保存…" : IsEdit ? "保存修改" : "创建知识库")</button>
+    </FooterContent>
+</BottomSheet>
+
+@code {
+    [Parameter] public string? KbId { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<string> OnSaved { get; set; }
+
+    private string _name = "";
+    private string _description = "";
+    private string _icon = AppPalette.KbIcons[0];
+    private string _color = AppPalette.KbColors[0];
+    private string? _error;
+    private bool _saving;
+    private bool IsEdit => !string.IsNullOrWhiteSpace(KbId);
+
+    protected override void OnInitialized()
+    {
+        if (IsEdit)
+        {
+            var kb = Store.FindKb(KbId);
+            if (kb is not null)
+            {
+                _name = kb.Name;
+                _description = kb.Description;
+                _icon = kb.Icon;
+                _color = AppPalette.KbColors.Contains(kb.Color) ? kb.Color : AppPalette.KbColors[0];
+            }
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try { await JS.InvokeVoidAsync("zhiyu.focusById", IsEdit ? "kb-desc-input" : "kb-name-input"); } catch { }
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_saving) return;
+        _error = null;
+        if (string.IsNullOrWhiteSpace(_name)) { _error = "请填写知识库名称。"; return; }
+        _saving = true;
+        try
+        {
+            string id;
+            if (IsEdit)
+            {
+                id = KbId!;
+                var ok = await Store.UpdateKnowledgeBaseAsync(id, _name, _description, _icon, _color);
+                if (!ok) { _error = "知识库已不存在，可能已被删除。"; return; }
+                Ui.Toast("知识库信息已更新");
+            }
+            else
+            {
+                var kb = await Store.CreateKnowledgeBaseAsync(_name, _description, _icon, _color);
+                id = kb.Id;
+                Ui.Toast("新知识库已创建，开始添加条目吧");
+            }
+            await OnSaved.InvokeAsync(id);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

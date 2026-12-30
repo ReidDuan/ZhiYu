@@ -1,0 +1,37 @@
+[2026-12-30T13:10:19.621Z] listening on 55221
+[2026-12-30T13:10:19.680Z] 200 protocol=openai model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T13:10:19.687Z] 200 protocol=openai model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T13:10:19.692Z] 200 protocol=openai model=zhiyu-mock stream=false refs=0 test=true images=0
+[2026-12-30T13:10:19.694Z] 200 protocol=openai model=vision-mock stream=false refs=2 test=false images=2
+[2026-12-30T13:10:19.696Z] 200 protocol=openai model=zhiyu-mock stream=false refs=0 test=false images=0
+[2026-12-30T13:10:19.699Z] 200 protocol=openai model=zhiyu-mock stream=true refs=2 test=false images=1
+[2026-12-30T13:10:20.803Z] 401 protocol=openai model=unknown stream=false refs=0 test=false images=0 reason=missing_api_key
+[2026-12-30T13:10:20.805Z] 401 protocol=claude model=unknown stream=false refs=0 test=false images=0 reason=missing_credentials
+[2026-12-30T13:10:20.808Z] 200 protocol=openai model=deepseek-mock stream=true refs=0 test=false images=0 mode=deepseek thinking=1 websearch=1
+[2026-12-30T13:10:21.437Z] 200 protocol=openai model=deepseek-mock stream=true refs=0 test=false images=0 mode=deepseek thinking=0 websearch=1
+[2026-12-30T13:10:21.936Z] 200 protocol=openai model=deepseek-mock stream=true refs=0 test=false images=0 mode=deepseek thinking=0 websearch=0
+[2026-12-30T13:10:22.337Z] 200 protocol=openai model=deepseek-mock stream=true refs=0 test=false images=0 mode=deepseek thinking=1 websearch=0
+[2026-12-30T13:10:22.865Z] 200 protocol=openai model=deepseek-mock stream=false refs=0 test=false images=0 mode=deepseek thinking=1 websearch=1
+[2026-12-30T13:10:22.866Z] 200 protocol=openai model=zhiyu-mock stream=false refs=0 test=false images=0
+[2026-12-30T13:10:22.868Z] 200 protocol=openai model=zhiyu-mock stream=true refs=0 test=false images=0
+[2026-12-30T13:10:23.327Z] 200 protocol=openai model=zhiyu-mock stream=false refs=0 test=false images=0 mode=deepseek thinking=1 websearch=0
+[2026-12-30T13:10:23.329Z] 200 protocol=openai model=zhiyu-mock stream=false refs=0 test=false images=0 mode=deepseek thinking=1 websearch=1
+[2026-12-30T13:10:23.330Z] 200 protocol=openai model=zhiyu-mock stream=false refs=0 test=false images=0 mode=deepseek thinking=0 websearch=1
+[2026-12-30T13:10:23.332Z] 200 protocol=claude model=claude-mock stream=false refs=0 test=true images=0
+[2026-12-30T13:10:23.333Z] 200 protocol=claude model=claude-mock stream=false refs=0 test=true images=0
+[2026-12-30T13:10:23.335Z] 200 protocol=claude model=claude-mock stream=false refs=2 test=false images=2
+[2026-12-30T13:10:23.337Z] 200 protocol=claude model=claude-mock stream=true refs=2 test=false images=1
+[2026-12-30T13:10:24.241Z] 200 protocol=claude model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T13:10:24.243Z] 401 protocol=claude model=unknown stream=false refs=0 test=false images=0 reason=missing_x_api_key
+[2026-12-30T13:10:24.245Z] 401 protocol=claude model=unknown stream=false refs=0 test=false images=0 reason=missing_x_api_key
+[2026-12-30T13:10:24.246Z] 400 protocol=claude model=unknown stream=false refs=0 test=false images=0 reason=missing_anthropic_version
+[2026-12-30T13:10:24.248Z] 200 protocol=gemini model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T13:10:24.249Z] 200 protocol=gemini model=gemini-mock stream=false refs=0 test=true images=0
+[2026-12-30T13:10:24.252Z] 200 protocol=gemini model=gemini-mock stream=false refs=0 test=true images=0
+[2026-12-30T13:10:24.254Z] 200 protocol=gemini model=gemini-mock stream=false refs=2 test=false images=2
+[2026-12-30T13:10:24.255Z] 200 protocol=gemini model=gemini-mock stream=true refs=2 test=false images=1
+[2026-12-30T13:10:25.003Z] 401 protocol=gemini model=unknown stream=false refs=0 test=false images=0 reason=missing_key
+[2026-12-30T13:10:25.004Z] 401 protocol=gemini model=unknown stream=false refs=0 test=false images=0 reason=missing_key
+[2026-12-30T13:10:25.005Z] 401 protocol=gemini model=unknown stream=false refs=0 test=false images=0 reason=missing_key
+[2026-12-30T13:10:25.006Z] 200 protocol=gemini model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T13:10:25.008Z] 200 protocol=gemini model=gemini-mock stream=false refs=0 test=true images=0

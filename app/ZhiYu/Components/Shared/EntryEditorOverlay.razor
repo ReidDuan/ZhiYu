@@ -1,0 +1,154 @@
+@inject AppStore Store
+@inject UiService Ui
+@inject IJSRuntime JS
+
+<BottomSheet Title="@(IsEdit ? "编辑学习条目" : "添加学习条目")" Subtitle="@(_kb is null ? "" : $"添加到《{_kb.Name}》")" OnClose="OnClose" DismissOnBackdrop="false" Tall="true">
+    <ChildContent>
+    <div class="form-group">
+        <label class="form-label" for="entry-title-input">标题 <span class="required">*</span></label>
+        <input id="entry-title-input" class="field" type="text" maxlength="80" placeholder="给这条知识起个清楚的名字" @bind="_title" @bind:event="oninput" />
+    </div>
+    <div class="form-group">
+        <div class="label-row">
+            <label class="form-label" for="entry-content-input">正文 <span class="required">*</span></label>
+            <span class="field-count">@_content.Length / 20000</span>
+        </div>
+        <textarea id="entry-content-input" class="field textarea entry-content-input" maxlength="20000" placeholder="支持换行、小标题（##）、列表与加粗，可以把课程笔记、概念解释或错题反思写在这里。" @bind="_content" @bind:event="oninput"></textarea>
+    </div>
+    <div class="form-group">
+        <label class="form-label" for="entry-tags-input">标签 <span class="optional">可选，用逗号分隔</span></label>
+        <input id="entry-tags-input" class="field" type="text" placeholder="例如：概念, 复习" @bind="_tagsText" @bind:event="oninput" />
+        @if (TagPreview.Count > 0)
+        {
+            <div class="tag-row tag-preview">
+                @foreach (var tag in TagPreview)
+                {
+                    <span class="tag"># @tag</span>
+                }
+            </div>
+        }
+    </div>
+    <div class="field-hint">标题和正文会参与 AI 对话时的知识检索，建议把核心概念与关键步骤写清楚。</div>
+    @if (!string.IsNullOrEmpty(_error))
+    {
+        <div class="inline-message error" role="alert">@_error</div>
+    }
+    </ChildContent>
+    <FooterContent>
+        @if (IsEdit)
+        {
+            <button class="btn btn-ghost-danger btn-icon-text" @onclick="() => _confirmDelete = true" aria-label="删除条目">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4.8h6V7M6.5 7l.8 12.2a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4L17.5 7M10 11v6M14 11v6"/></svg>
+                <span>删除</span>
+            </button>
+        }
+        <span class="flex-spacer"></span>
+        <button class="btn btn-secondary" @onclick="OnClose">取消</button>
+        <button class="btn btn-primary" disabled="@(_saving || !CanSave)" @onclick="SaveAsync">@(_saving ? "正在保存…" : IsEdit ? "保存修改" : "添加条目")</button>
+    </FooterContent>
+</BottomSheet>
+
+@if (_confirmDelete)
+{
+    <ConfirmDialog Title="删除这条内容？" Message="@($"「{AppPalette.Truncate(_title, 22)}」将被永久删除，已掌握记录也会一并移除，且无法恢复。")" ConfirmText="删除" Danger="true" OnCancel="() => _confirmDelete = false" OnConfirm="DeleteAsync" />
+}
+
+@code {
+    [Parameter] public string KbId { get; set; } = "";
+    [Parameter] public string? EntryId { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+    [Parameter] public EventCallback OnDeleted { get; set; }
+
+    private KnowledgeBase? _kb;
+    private string _title = "";
+    private string _content = "";
+    private string _tagsText = "";
+    private string? _error;
+    private bool _saving;
+    private bool _confirmDelete;
+    private bool _loaded;
+
+    private bool IsEdit => !string.IsNullOrWhiteSpace(EntryId);
+    private bool CanSave => !string.IsNullOrWhiteSpace(_title) && !string.IsNullOrWhiteSpace(_content);
+
+    private List<string> Tags => _tagsText
+        .Split([',', '，', '、', ';', '；', '\n'], StringSplitOptions.RemoveEmptyEntries)
+        .Select(t => t.Trim().TrimStart('#').Trim())
+        .Where(t => t.Length > 0)
+        .Select(t => t.Length > 16 ? t[..16] : t)
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .Take(8)
+        .ToList();
+    private List<string> TagPreview => Tags;
+
+    protected override void OnInitialized()
+    {
+        _kb = Store.FindKb(KbId);
+        if (IsEdit)
+        {
+            var e = Store.FindEntry(KbId, EntryId);
+            if (e is not null)
+            {
+                _title = e.Title;
+                _content = e.Content;
+                _tagsText = string.Join("，", e.Tags);
+            }
+        }
+        _loaded = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && _loaded)
+        {
+            try { await JS.InvokeVoidAsync("zhiyu.focusById", IsEdit ? "entry-content-input" : "entry-title-input"); } catch { }
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_saving) return;
+        _error = null;
+        if (string.IsNullOrWhiteSpace(_title)) { _error = "请填写标题。"; return; }
+        if (string.IsNullOrWhiteSpace(_content)) { _error = "请填写正文内容。"; return; }
+        if (_title.Trim().Length > 80) { _error = "标题不能超过 80 个字。"; return; }
+        _saving = true;
+        try
+        {
+            if (IsEdit)
+            {
+                var ok = await Store.UpdateEntryAsync(KbId, EntryId!, _title, _content, Tags);
+                if (!ok) { _error = "这条内容已不存在，可能已被删除。"; return; }
+                Ui.Toast("修改已保存");
+            }
+            else
+            {
+                var entry = await Store.AddEntryAsync(KbId, _title, _content, Tags);
+                if (entry is null) { _error = "知识库已不存在，无法添加条目。"; return; }
+                Ui.Toast("已添加学习条目");
+            }
+            await OnSaved.InvokeAsync();
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        _confirmDelete = false;
+        _saving = true;
+        try
+        {
+            await Store.DeleteEntryAsync(KbId, EntryId!);
+            Ui.Toast("条目已删除");
+            await OnDeleted.InvokeAsync();
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

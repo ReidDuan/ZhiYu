@@ -1,0 +1,159 @@
+[2026-12-30T04:59:58.385Z] listening on 8787
+[2026-12-30T05:10:27.805Z] 200 model=m stream=false refs=0 test=true
+[2026-12-30T05:10:50.682Z] 200 model=zhiyu-mock stream=false refs=0 test=true
+[2026-12-30T05:10:58.014Z] 200 model=zhiyu-mock stream=true refs=2 test=false
+[2026-12-30T05:11:38.179Z] listening on 8787
+[2026-12-30T05:11:46.284Z] 200 model=zhiyu-mock stream=true refs=2 test=false
+[2026-12-30T05:12:12.780Z] 200 model=study-model-x stream=false refs=0 test=true
+[2026-12-30T05:12:17.338Z] 200 model=study-model-x stream=true refs=2 test=false
+[2026-12-30T05:15:19.269Z] 200 model=zhiyu-mock stream=false refs=0 test=true
+[2026-12-30T05:15:27.206Z] 200 model=zhiyu-mock stream=true refs=2 test=false
+[2026-12-30T05:15:34.560Z] 200 model=study-model-x stream=false refs=0 test=true
+[2026-12-30T05:15:39.096Z] 200 model=study-model-x stream=true refs=2 test=false
+[2026-12-30T05:20:37.200Z] 200 model=zhiyu-mock stream=false refs=0 test=true
+[2026-12-30T05:20:39.679Z] 200 model=zhiyu-mock stream=true refs=2 test=false
+[2026-12-30T05:20:46.916Z] 200 model=study-model-x stream=false refs=0 test=true
+[2026-12-30T05:20:51.447Z] 200 model=study-model-x stream=true refs=2 test=false
+[2026-12-30T05:25:18.743Z] 200 model=zhiyu-mock stream=false refs=0 test=true
+[2026-12-30T05:25:21.184Z] 200 model=zhiyu-mock stream=true refs=2 test=false
+[2026-12-30T05:25:28.269Z] 200 model=study-model-x stream=false refs=0 test=true
+[2026-12-30T05:25:32.799Z] 200 model=study-model-x stream=true refs=2 test=false
+[2026-12-30T06:05:14.780Z] listening on 8787
+[2026-12-30T06:25:29.181Z] 200 model=zhiyu-mock stream=false refs=0 test=true images=0
+[2026-12-30T06:25:31.962Z] 200 model=zhiyu-mock stream=true refs=2 test=false images=0
+[2026-12-30T06:25:40.025Z] 200 model=study-model-x stream=false refs=0 test=true images=0
+[2026-12-30T06:25:44.704Z] 200 model=study-model-x stream=true refs=2 test=false images=0
+[2026-12-30T06:26:45.276Z] 200 model=zhiyu-mock stream=false refs=0 test=true images=0
+[2026-12-30T06:47:47.399Z] listening on 8787
+[2026-12-30T06:47:50.661Z] 401 protocol=claude model=unknown stream=false refs=0 test=false images=0 reason=missing_credentials
+[2026-12-30T06:51:01.302Z] 200 protocol=openai model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T06:51:20.536Z] 200 protocol=openai model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T06:51:20.542Z] 200 protocol=openai model=zhiyu-mock stream=false refs=0 test=true images=0
+[2026-12-30T06:51:20.546Z] 200 protocol=openai model=zhiyu-mock stream=true refs=1 test=false images=0
+[2026-12-30T06:51:21.526Z] 200 protocol=openai model=zhiyu-mock stream=true refs=1 test=false images=1
+[2026-12-30T06:51:22.649Z] 200 protocol=claude model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T06:51:22.650Z] 200 protocol=claude model=zhiyu-mock stream=false refs=0 test=true images=0
+[2026-12-30T06:51:22.652Z] 200 protocol=claude model=zhiyu-mock stream=true refs=1 test=false images=0
+[2026-12-30T06:51:23.455Z] 200 protocol=claude model=zhiyu-mock stream=true refs=1 test=false images=1
+[2026-12-30T06:51:24.350Z] 200 protocol=gemini model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T06:51:24.352Z] 200 protocol=gemini model=gemini-mock stream=false refs=0 test=true images=0
+[2026-12-30T06:51:24.353Z] 200 protocol=gemini model=gemini-mock stream=true refs=1 test=false images=0
+[2026-12-30T06:51:25.004Z] 200 protocol=gemini model=gemini-mock stream=true refs=1 test=false images=1
+[2026-12-30T06:51:28.620Z] 200 protocol=openai model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T06:51:28.621Z] 200 protocol=openai model=zhiyu-mock stream=false refs=0 test=true images=0
+[2026-12-30T06:51:28.622Z] 200 protocol=openai model=zhiyu-mock stream=true refs=1 test=false images=0
+[2026-12-30T06:51:29.595Z] 200 protocol=openai model=zhiyu-mock stream=true refs=1 test=false images=1
+[2026-12-30T06:51:30.712Z] 200 protocol=claude model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T06:51:30.713Z] 200 protocol=claude model=zhiyu-mock stream=false refs=0 test=true images=0
+[2026-12-30T06:51:30.714Z] 200 protocol=claude model=zhiyu-mock stream=true refs=1 test=false images=0
+[2026-12-30T06:51:31.519Z] 200 protocol=claude model=zhiyu-mock stream=true refs=1 test=false images=1
+[2026-12-30T06:51:32.421Z] 200 protocol=gemini model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T06:51:32.422Z] 200 protocol=gemini model=gemini-mock stream=false refs=0 test=true images=0
+[2026-12-30T06:51:32.423Z] 200 protocol=gemini model=gemini-mock stream=true refs=1 test=false images=0
+[2026-12-30T06:51:33.072Z] 200 protocol=gemini model=gemini-mock stream=true refs=1 test=false images=1
+[2026-12-30T07:01:32.504Z] 200 protocol=openai model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T07:01:33.652Z] 200 protocol=openai model=zhiyu-mock stream=false refs=0 test=true images=0
+[2026-12-30T07:01:41.799Z] 200 protocol=claude model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T07:01:42.272Z] 200 protocol=claude model=claude-mock stream=false refs=0 test=true images=0
+[2026-12-30T07:01:44.568Z] 200 protocol=gemini model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T07:01:45.092Z] 200 protocol=gemini model=gemini-mock stream=false refs=0 test=true images=0
+[2026-12-30T07:01:55.356Z] 200 protocol=openai model=zhiyu-mock stream=true refs=1 test=false images=0
+[2026-12-30T07:02:04.524Z] 200 protocol=claude model=claude-mock stream=true refs=1 test=false images=0
+[2026-12-30T07:02:07.733Z] 200 protocol=gemini model=gemini-mock stream=true refs=1 test=false images=0
+[2026-12-30T07:07:17.021Z] 200 protocol=openai model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T07:07:17.614Z] 200 protocol=openai model=zhiyu-mock stream=false refs=0 test=true images=0
+[2026-12-30T07:07:19.676Z] 200 protocol=claude model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T07:07:20.023Z] 200 protocol=claude model=claude-mock stream=false refs=0 test=true images=0
+[2026-12-30T07:07:21.470Z] 200 protocol=gemini model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T07:07:21.829Z] 200 protocol=gemini model=gemini-mock stream=false refs=0 test=true images=0
+[2026-12-30T07:10:21.081Z] 200 protocol=openai model=zhiyu-mock stream=true refs=1 test=false images=0
+[2026-12-30T07:10:24.798Z] 200 protocol=claude model=claude-mock stream=true refs=1 test=false images=0
+[2026-12-30T07:10:27.541Z] 200 protocol=gemini model=gemini-mock stream=true refs=5 test=false images=0
+[2026-12-30T07:10:34.228Z] 200 protocol=openai model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T07:10:34.664Z] 200 protocol=openai model=study-model-x stream=false refs=0 test=true images=0
+[2026-12-30T07:10:38.185Z] 200 protocol=openai model=study-model-x stream=true refs=2 test=false images=0
+[2026-12-30T07:10:42.207Z] 200 protocol=openai model=study-model-x stream=true refs=0 test=false images=0
+[2026-12-30T07:19:33.649Z] 200 protocol=openai model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T07:19:34.318Z] 200 protocol=openai model=zhiyu-mock stream=false refs=0 test=true images=0
+[2026-12-30T07:19:36.443Z] 200 protocol=claude model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T07:19:36.756Z] 200 protocol=claude model=claude-mock stream=false refs=0 test=true images=0
+[2026-12-30T07:19:38.593Z] 200 protocol=gemini model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T07:19:38.863Z] 200 protocol=gemini model=gemini-mock stream=false refs=0 test=true images=0
+[2026-12-30T07:20:19.369Z] 200 protocol=openai model=zhiyu-mock stream=true refs=1 test=false images=0
+[2026-12-30T07:20:23.549Z] 200 protocol=claude model=claude-mock stream=true refs=1 test=false images=0
+[2026-12-30T07:20:26.104Z] 200 protocol=gemini model=gemini-mock stream=true refs=5 test=false images=0
+[2026-12-30T07:20:33.847Z] 200 protocol=openai model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T07:20:34.263Z] 200 protocol=openai model=study-model-x stream=false refs=0 test=true images=0
+[2026-12-30T07:20:38.301Z] 200 protocol=openai model=study-model-x stream=true refs=2 test=false images=0
+[2026-12-30T07:20:42.434Z] 200 protocol=openai model=study-model-x stream=true refs=0 test=false images=0
+[2026-12-30T07:28:32.931Z] 200 protocol=claude model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T07:28:33.486Z] 200 protocol=claude model=claude-mock stream=false refs=0 test=true images=0
+[2026-12-30T07:28:35.756Z] 200 protocol=gemini model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T07:28:36.249Z] 200 protocol=gemini model=gemini-mock stream=false refs=0 test=true images=0
+[2026-12-30T07:28:52.950Z] 200 protocol=claude model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T07:28:53.434Z] 200 protocol=claude model=claude-mock stream=false refs=0 test=true images=0
+[2026-12-30T09:49:04.012Z] listening on 8787
+[2026-12-30T09:49:21.196Z] 200 protocol=openai model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T09:49:21.738Z] 200 protocol=openai model=zhiyu-mock stream=false refs=0 test=true images=0
+[2026-12-30T09:49:23.625Z] 200 protocol=claude model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T09:49:23.900Z] 200 protocol=claude model=claude-mock stream=false refs=0 test=true images=0
+[2026-12-30T09:49:25.607Z] 200 protocol=gemini model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T09:49:25.939Z] 200 protocol=gemini model=gemini-mock stream=false refs=0 test=true images=0
+[2026-12-30T09:50:06.162Z] 200 protocol=openai model=zhiyu-mock stream=true refs=2 test=false images=0
+[2026-12-30T09:50:09.924Z] 200 protocol=claude model=claude-mock stream=true refs=5 test=false images=0
+[2026-12-30T09:50:12.441Z] 200 protocol=gemini model=gemini-mock stream=true refs=5 test=false images=0
+[2026-12-30T09:50:18.689Z] 200 protocol=openai model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T09:50:19.152Z] 200 protocol=openai model=study-model-x stream=false refs=0 test=true images=0
+[2026-12-30T09:50:22.141Z] 200 protocol=openai model=study-model-x stream=true refs=2 test=false images=0
+[2026-12-30T09:50:26.377Z] 200 protocol=openai model=study-model-x stream=true refs=0 test=false images=0
+[2026-12-30T09:56:16.336Z] 404 status=404 route=not_found
+[2026-12-30T10:23:28.722Z] listening on 8787
+[2026-12-30T10:23:48.903Z] 200 protocol=openai model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T10:23:49.559Z] 200 protocol=openai model=zhiyu-mock stream=false refs=0 test=true images=0
+[2026-12-30T10:23:51.712Z] 200 protocol=claude model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T10:23:52.082Z] 200 protocol=claude model=claude-mock stream=false refs=0 test=true images=0
+[2026-12-30T10:23:54.023Z] 200 protocol=gemini model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T10:23:54.358Z] 200 protocol=gemini model=gemini-mock stream=false refs=0 test=true images=0
+[2026-12-30T10:24:31.238Z] 200 protocol=openai model=zhiyu-mock stream=true refs=2 test=false images=0
+[2026-12-30T10:24:35.365Z] 200 protocol=claude model=claude-mock stream=true refs=5 test=false images=0
+[2026-12-30T10:24:37.993Z] 200 protocol=gemini model=gemini-mock stream=true refs=5 test=false images=0
+[2026-12-30T10:24:41.556Z] 200 protocol=openai model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T10:24:41.954Z] 200 protocol=openai model=study-model-x stream=false refs=0 test=true images=0
+[2026-12-30T10:24:45.418Z] 200 protocol=openai model=study-model-x stream=true refs=2 test=false images=0
+[2026-12-30T10:24:49.936Z] 200 protocol=openai model=study-model-x stream=true refs=0 test=false images=0
+[2026-12-30T10:36:09.848Z] 200 protocol=openai model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T10:39:08.233Z] 200 protocol=openai model=zhiyu-mock stream=true refs=5 test=false images=0
+[2026-12-30T10:39:12.594Z] 200 protocol=openai model=zhiyu-mock stream=true refs=6 test=false images=0
+[2026-12-30T10:39:17.248Z] 200 protocol=openai model=zhiyu-mock stream=true refs=6 test=false images=0
+[2026-12-30T10:39:22.035Z] 200 protocol=openai model=zhiyu-mock stream=true refs=6 test=false images=0
+[2026-12-30T10:39:26.504Z] 200 protocol=openai model=zhiyu-mock stream=true refs=6 test=false images=0
+[2026-12-30T10:39:30.843Z] 200 protocol=openai model=zhiyu-mock stream=true refs=6 test=false images=0
+[2026-12-30T10:52:55.097Z] 200 protocol=openai model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T10:52:58.191Z] 404 status=404 route=not_found
+[2026-12-30T10:53:50.329Z] listening on 8787
+[2026-12-30T10:54:08.592Z] 200 protocol=openai model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T10:54:09.182Z] 200 protocol=openai model=zhiyu-mock stream=false refs=0 test=true images=0
+[2026-12-30T10:54:11.172Z] 200 protocol=claude model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T10:54:11.461Z] 200 protocol=claude model=claude-mock stream=false refs=0 test=true images=0
+[2026-12-30T10:54:13.214Z] 200 protocol=gemini model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T10:54:13.512Z] 200 protocol=gemini model=gemini-mock stream=false refs=0 test=true images=0
+[2026-12-30T10:54:49.522Z] 200 protocol=openai model=zhiyu-mock stream=true refs=2 test=false images=0
+[2026-12-30T10:54:53.346Z] 200 protocol=claude model=claude-mock stream=true refs=5 test=false images=0
+[2026-12-30T10:54:55.819Z] 200 protocol=gemini model=gemini-mock stream=true refs=5 test=false images=0
+[2026-12-30T10:54:59.569Z] 200 protocol=openai model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T10:55:00.013Z] 200 protocol=openai model=study-model-x stream=false refs=0 test=true images=0
+[2026-12-30T10:55:04.137Z] 200 protocol=openai model=study-model-x stream=true refs=2 test=false images=0
+[2026-12-30T10:55:08.093Z] 200 protocol=openai model=study-model-x stream=true refs=0 test=false images=0
+[2026-12-30T11:01:59.853Z] 200 protocol=openai model=zhiyu-mock stream=true refs=5 test=false images=0
+[2026-12-30T11:02:04.085Z] 200 protocol=openai model=zhiyu-mock stream=true refs=6 test=false images=0
+[2026-12-30T11:02:08.609Z] 200 protocol=openai model=zhiyu-mock stream=true refs=6 test=false images=0
+[2026-12-30T11:02:12.816Z] 200 protocol=openai model=zhiyu-mock stream=true refs=6 test=false images=0
+[2026-12-30T11:02:17.110Z] 200 protocol=openai model=zhiyu-mock stream=true refs=6 test=false images=0
+[2026-12-30T11:02:21.225Z] 200 protocol=openai model=zhiyu-mock stream=true refs=6 test=false images=0
+[2026-12-30T11:04:36.612Z] 200 protocol=openai model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T11:09:23.150Z] 200 protocol=openai model=zhiyu-mock stream=true refs=5 test=false images=0
+[2026-12-30T11:09:27.935Z] 200 protocol=openai model=zhiyu-mock stream=true refs=6 test=false images=0
+[2026-12-30T11:09:32.704Z] 200 protocol=openai model=zhiyu-mock stream=true refs=6 test=false images=0
+[2026-12-30T11:09:37.380Z] 200 protocol=openai model=zhiyu-mock stream=true refs=6 test=false images=0
+[2026-12-30T11:09:41.796Z] 200 protocol=openai model=zhiyu-mock stream=true refs=6 test=false images=0
+[2026-12-30T11:09:46.073Z] 200 protocol=openai model=zhiyu-mock stream=true refs=6 test=false images=0

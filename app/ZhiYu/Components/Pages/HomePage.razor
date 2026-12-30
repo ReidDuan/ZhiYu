@@ -1,0 +1,133 @@
+@inject AppStore Store
+@implements IDisposable
+
+<div class="page home-page">
+    <div class="page-scroll home-scroll">
+        <header class="home-head">
+            <div class="brand-lockup">
+                <BrandMark Size="42" />
+                <div>
+                    <div class="brand-name">知屿</div>
+                    <div class="brand-sub">把知识，学成自己的岛</div>
+                </div>
+            </div>
+            <button class="avatar-btn" @onclick='() => OnGoTab.InvokeAsync("settings")' aria-label="打开我的">
+                <span>学</span>
+            </button>
+        </header>
+
+        <section class="stat-row" aria-label="学习概览">
+            <button class="stat-card" @onclick='() => OnGoTab.InvokeAsync("knowledge")'>
+                <span class="stat-top"><span class="stat-label">知识库</span><span class="stat-icon green">▤</span></span>
+                <strong>@Store.State.KnowledgeBases.Count</strong>
+                <small>座知识岛屿</small>
+            </button>
+            <button class="stat-card" @onclick='() => OnGoTab.InvokeAsync("knowledge")'>
+                <span class="stat-top"><span class="stat-label">学习条目</span><span class="stat-icon amber">✎</span></span>
+                <strong>@TotalEntries</strong>
+                <small>条知识笔记</small>
+            </button>
+            <div class="stat-card static">
+                <span class="stat-top"><span class="stat-label">已掌握</span><span class="stat-icon blue">✓</span></span>
+                <strong>@MasteredEntries</strong>
+                <small>@(TotalEntries > 0 ? $"完成 {MasteredEntries * 100 / TotalEntries}%" : "从今天开始")</small>
+            </div>
+        </section>
+
+        <section class="home-section">
+            <div class="section-head">
+                <div>
+                    <h2>最近对话</h2>
+                    <p>让 AI 陪你读懂这些知识</p>
+                </div>
+                @if (RecentConversations.Count > 0)
+                {
+                    <button class="link-btn" @onclick='() => OnGoTab.InvokeAsync("chat")'>全部对话 →</button>
+                }
+            </div>
+            @if (RecentConversations.Count == 0)
+            {
+                <div class="ask-card">
+                    <div class="ask-orb">
+                        <BrandMark Size="40" />
+                    </div>
+                    <div class="ask-copy">
+                        <strong>让 AI 读懂你的知识库</strong>
+                        <p>选一位老师，或勾选要引用的知识库，再选一个喜欢的 AI，答案会带上出处。</p>
+                    </div>
+                    <button class="btn btn-primary btn-block" @onclick="StartChatAsync">
+                        发起第一个对话
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                    </button>
+                </div>
+            }
+            else
+            {
+                <div class="recent-list">
+                    @foreach (var conv in RecentConversations)
+                    {
+                        var provider = Store.FindProvider(conv.ProviderId);
+                        var teacher = Store.FindTeacher(conv.TeacherId);
+                        <button class="recent-chat" @onclick="() => OnOpenChat.InvokeAsync(conv.Id)">
+                            <span class="recent-chat-icon" style="background:@AppPalette.SoftColor(provider.Color)">@provider.Icon</span>
+                            <span class="recent-chat-body">
+                                <span class="recent-chat-top"><strong>@conv.Title</strong><small>@UiFormat.RelativeTime(conv.UpdatedAt)</small></span>
+                                <span class="recent-chat-snippet">@ChatSnippet(conv)</span>
+                                <span class="recent-chat-meta">@(teacher is not null ? $"🎓 {teacher.Name} · {provider.Name} · 书单 {conv.KnowledgeBaseIds.Count} 本 · {conv.Messages.Count} 条消息" : $"{provider.Name} · 引用 {conv.KnowledgeBaseIds.Count} 个知识库 · {conv.Messages.Count} 条消息")</span>
+                            </span>
+                            <span class="chev">›</span>
+                        </button>
+                    }
+                </div>
+            }
+        </section>
+
+        <footer class="home-foot">
+            <BrandMark Size="22" />
+            <span>知屿 · 让学习有迹可循</span>
+        </footer>
+    </div>
+</div>
+
+@code {
+    [Parameter] public EventCallback<EntryRef> OnOpenEntry { get; set; }
+    [Parameter] public EventCallback<string> OnOpenKb { get; set; }
+    [Parameter] public EventCallback<string> OnOpenChat { get; set; }
+    [Parameter] public EventCallback<string> OnGoTab { get; set; }
+    [Parameter] public EventCallback OnStartChat { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Store.Changed += OnStoreChanged;
+    }
+
+    private void OnStoreChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Store.Changed -= OnStoreChanged;
+    }
+
+    private int TotalEntries => Store.State.KnowledgeBases.Sum(k => k.Entries.Count);
+    private int MasteredEntries => Store.State.KnowledgeBases.Sum(k => k.Entries.Count(e => e.Mastered));
+    private List<Conversation> RecentConversations => Store.State.Conversations.OrderByDescending(c => c.UpdatedAt).Take(3).ToList();
+
+    private static string ChatSnippet(Conversation conv)
+    {
+        var last = conv.Messages.LastOrDefault(m => !string.IsNullOrWhiteSpace(m.Content) || ((m.Images?.Count ?? 0) > 0));
+        if (last is null) return "还没有消息，去问第一个问题吧";
+        var who = last.Role == "user" ? "你：" : "";
+        var text = MarkdownRenderer.ToPlainText(last.Content);
+        if (string.IsNullOrWhiteSpace(text) && ((last.Images?.Count ?? 0) > 0))
+        {
+            var count = last.Images!.Count;
+            return who + "[图片]" + (count > 1 ? $" ×{count}" : "");
+        }
+        return who + AppPalette.Truncate(text, 48);
+    }
+
+    private Task StartChatAsync() => OnStartChat.InvokeAsync();
+}

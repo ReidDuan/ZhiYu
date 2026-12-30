@@ -1,0 +1,242 @@
+/* 知屿 ZhiYu · v1.2 模型管理（设置页 AI 模型区与添加/编辑模型弹窗）
+   仅使用 app.css 的主题变量，自动适配浅色 / 深色主题。 */
+
+/* ---------- BottomSheet 头部操作区 ---------- */
+.sheet-head-actions {
+    flex: none;
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+}
+
+.sheet-save-btn {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    min-width: 66px;
+    margin-top: -4px;
+    padding: 0 16px;
+    border-radius: 12px;
+    background: var(--primary);
+    color: var(--on-primary);
+    font-size: .84rem;
+    line-height: 1;
+    font-weight: 650;
+    letter-spacing: .01em;
+    white-space: nowrap;
+    text-align: center;
+    transition: background-color .16s var(--ease), opacity .16s var(--ease);
+}
+.sheet-save-btn:not(:disabled):active { background: var(--primary-pressed); }
+.sheet-save-btn:disabled { opacity: .42; }
+
+/* ---------- 设置页：AI 模型空状态 ---------- */
+.provider-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 24px 18px;
+    text-align: center;
+    background: var(--surface);
+    border: 1px dashed var(--field-border);
+    border-radius: 18px;
+}
+.provider-empty-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    margin-bottom: 2px;
+    border-radius: 14px;
+    background: var(--surface-2);
+    font-size: 1.35rem;
+    line-height: 1;
+}
+.provider-empty strong {
+    font-size: .9rem;
+    line-height: 1.45;
+    font-weight: 700;
+}
+.provider-empty p {
+    max-width: 32ch;
+    margin: 0;
+    font-size: .74rem;
+    line-height: 1.7;
+    color: var(--text-2);
+}
+
+/* ---------- 添加 / 编辑模型弹窗 ---------- */
+.provider-form { padding-bottom: 2px; }
+.provider-form .form-group { margin-bottom: 13px; }
+.provider-form .test-hint {
+    margin-top: 2px;
+    font-size: .7rem;
+    line-height: 1.6;
+    color: var(--text-3);
+}
+.provider-form > .inline-message[role="alert"] { margin-top: 2px; margin-bottom: 11px; }
+.sheet:has(.provider-form) .sheet-body {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+}
+
+.protocol-options {
+    display: flex;
+    gap: 7px;
+}
+.protocol-option {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--text-2);
+    font-size: .78rem;
+    line-height: 1.2;
+    font-weight: 650;
+    text-align: center;
+    white-space: nowrap;
+    transition: border-color .15s var(--ease), background-color .15s var(--ease), color .15s var(--ease);
+}
+.protocol-option:not(:disabled):active { background: var(--surface-2); }
+.protocol-option.selected {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--primary);
+}
+.protocol-option:disabled { opacity: .55; }
+
+.model-pick-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.model-pick-row .field {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+}
+.model-action-row {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+#provider-fetch-models-btn,
+#provider-test-btn {
+    flex: none;
+    min-height: 42px;
+    padding: 0 14px;
+    border-radius: 12px;
+    font-size: .8rem;
+}
+
+.model-options-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 9px 2px 5px;
+    font-size: .68rem;
+    line-height: 1.4;
+    color: var(--text-3);
+}
+.model-options {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    max-height: min(228px, 32dvh);
+    padding: 5px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+}
+.model-options::-webkit-scrollbar { width: 4px; }
+.model-options::-webkit-scrollbar-track { background: transparent; }
+.model-options::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
+.model-option {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: .76rem;
+    line-height: 1.45;
+    text-align: left;
+    overflow-wrap: anywhere;
+    transition: background-color .14s var(--ease), color .14s var(--ease);
+}
+.model-option::before {
+    content: "";
+    flex: none;
+    width: 15px;
+    height: 15px;
+    border: 1.5px solid var(--border-strong);
+    border-radius: 50%;
+}
+.model-option:active { background: var(--border); }
+.model-option.selected {
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-weight: 650;
+}
+.model-option.selected::before {
+    border-color: var(--primary);
+    background: radial-gradient(circle, var(--primary) 0 38%, transparent 42%);
+}
+
+/* ---------- 服务商与开放 API 预设 ---------- */
+.vendor-options { gap: 6px; }
+.vendor-option {
+    padding: 0 4px;
+    font-size: .74rem;
+    letter-spacing: -.01em;
+}
+
+.provider-preset-input {
+    display: block;
+    width: 100%;
+    min-height: 104px;
+    padding: 10px 12px;
+    resize: vertical;
+    font-family: var(--font-mono);
+    font-size: .78rem;
+    line-height: 1.65;
+    tab-size: 2;
+}
+/* ---------- 手机窄屏 / 矮屏 ---------- */
+@media (max-width: 360px) {
+    .protocol-options { gap: 5px; }
+    .protocol-option { padding: 0 4px; font-size: .72rem; }
+    .vendor-option { padding: 0 3px; font-size: .69rem; }
+    .provider-preset-input { font-size: .74rem; }
+    .model-action-row { gap: 6px; }
+    #provider-fetch-models-btn { padding: 0 10px; }
+    #provider-test-btn { padding: 0 12px; }
+}
+@media (max-height: 620px) {
+    .provider-form .form-group { margin-bottom: 11px; }
+    .model-options { max-height: 150px; }
+    .sheet-tall:has(.provider-form) { height: 96dvh; max-height: 96dvh; }
+}

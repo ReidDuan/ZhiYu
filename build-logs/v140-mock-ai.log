@@ -1,0 +1,8 @@
+[2026-12-30T13:10:33.142Z] listening on 8787
+[2026-12-30T13:10:39.678Z] 200 protocol=openai model=unknown stream=false refs=0 test=false images=0
+[2026-12-30T13:13:59.940Z] 200 protocol=openai model=deepseek-mock stream=false refs=0 test=true images=0 mode=deepseek thinking=1 websearch=0
+[2026-12-30T13:14:43.637Z] 200 protocol=openai model=deepseek-mock stream=true refs=5 test=false images=0 mode=deepseek thinking=1 websearch=1
+[2026-12-30T13:14:58.302Z] 200 protocol=openai model=deepseek-mock stream=true refs=5 test=false images=0 mode=deepseek thinking=1 websearch=1
+[2026-12-30T13:15:02.176Z] 200 protocol=openai model=zhiyu-mock stream=true refs=5 test=false images=0
+[2026-12-30T13:19:41.033Z] 200 protocol=openai model=deepseek-mock stream=true refs=5 test=false images=0 mode=deepseek thinking=1 websearch=1
+[2026-12-30T13:19:46.190Z] 200 protocol=openai model=zhiyu-mock stream=true refs=5 test=false images=0
